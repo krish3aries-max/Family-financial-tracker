@@ -9,45 +9,46 @@ let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", clo
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
-function months(){
-  return Object.keys(state.months||{}).sort((a,b)=>{
-    const da=new Date(a), db=new Date(b);
-    if(!Number.isNaN(da.getTime()) && !Number.isNaN(db.getTime())) return da-db;
-    return a.localeCompare(b);
-  });
+function months(){return Object.keys(state.months||{}).sort((a,b)=>new Date(a)-new Date(b))}
+function isMummyLoan(x){return String(x?.name||"").trim().toLowerCase()==="mummy loan"}
+function syncMummyLoanForMonth(m){
+ const d=state.months[m]; if(!d) return;
+ state.parents=Array.isArray(state.parents)?state.parents:[];
+ const loan=(d.fixed||[]).find(isMummyLoan);
+ const matches=state.parents.map((x,i)=>({x,i})).filter(({x})=>x?._source==="mummyLoan" && x.month===m);
+ if(!loan || loan.paid!=="Yes"){
+   for(let i=matches.length-1;i>=0;i--) state.parents.splice(matches[i].i,1);
+   return;
+ }
+ const amount=num(loan.amount);
+ let rec=matches[0]?.x;
+ if(!rec){rec={month:m,person:"Parents",reason:"Mummy Loan",paidByMe:amount,received:0,remarks:"",_source:"mummyLoan"};state.parents.push(rec)}
+ else {rec.month=m;rec.person="Parents";rec.reason="Mummy Loan";rec.paidByMe=amount;rec._source="mummyLoan"}
+ for(let i=matches.length-1;i>0;i--) state.parents.splice(matches[i].i,1);
 }
+function syncAllMummyLoans(){months().forEach(syncMummyLoanForMonth)}
 function calc(m){const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixed=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const monthly=d.monthly.reduce((a,x)=>a+num(x.actual),0);const planned=d.monthly.reduce((a,x)=>a+num(x.planned),0);return {income,fixed,cards,monthly,planned,balance:income-fixed-cards-monthly,totalExpenses:fixed+cards+monthly}}
 function saveLocal(){localStorage.setItem(LS,JSON.stringify(state));setSaveState()}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LS));if(x&&x.months&&x.months["October 2026"])state=x}catch(e){}}
 function setSaveState(){const el=document.getElementById("saveState");if(el)el.textContent=cloud?"Synced to cloud":"Saved on this device";const b=document.getElementById("syncBtn");if(b)b.textContent=cloud?"Cloud synced":"Cloud login"}
 function renderSelects(){const opts=months().map(m=>`<option>${esc(m)}</option>`).join("");for(const id of ["dashMonth","monthSelect"]){const el=document.getElementById(id);el.innerHTML=opts;el.value=currentMonth}}
 function openView(v){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===v));render()}
-function render(){renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly();setSaveState()}
+function render(){syncAllMummyLoans();renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly();setSaveState()}
 function renderDashboard(){const c=calc(currentMonth),d=state.months[currentMonth];document.getElementById("monthLabel").textContent=currentMonth;document.getElementById("kpis").innerHTML=[["Total income",c.income],["Fixed paid",c.fixed],["Cards paid",c.cards],["Final balance",c.balance]].map(x=>`<div class="kpi"><div class="label">${x[0]}</div><div class="value">${money(x[1])}</div></div>`).join("");document.getElementById("position").innerHTML=`<div class="rowline"><span>Fixed</span><div class="bar"><i style="width:${Math.min(100,c.income?c.fixed/c.income*100:0)}%"></i></div><b>${money(c.fixed)}</b></div><div class="rowline"><span>Cards</span><div class="bar"><i style="width:${Math.min(100,c.income?c.cards/c.income*100:0)}%"></i></div><b>${money(c.cards)}</b></div><div class="rowline"><span>Monthly</span><div class="bar"><i style="width:${Math.min(100,c.income?c.monthly/c.income*100:0)}%"></i></div><b>${money(c.monthly)}</b></div>`;const funds=d.monthly.filter(x=>/Fund|SIP|RD/.test(x.name));document.getElementById("funds").innerHTML=funds.map(x=>`<div class="rowline"><span>${esc(x.name)}</span><div class="bar"><i style="width:${Math.min(100,x.planned?x.actual/x.planned*100:0)}%"></i></div><b>${money(x.actual)}</b></div>`).join("")||`<div class="empty">No fund entries</div>`;document.getElementById("cardSummary").innerHTML=`<table><thead><tr><th>Card</th><th>Bill</th><th>Status</th><th>Counted</th></tr></thead><tbody>${d.cards.map(x=>{let p=x.status==="Yes"?x.amount:x.status==="Partial"?x.paidAmount:0;return `<tr><td>${esc(x.name)}</td><td class="money">${money(x.amount)}</td><td><span class="status ${x.status.toLowerCase()}">${x.status}</span></td><td class="money">${money(p)}</td></tr>`}).join("")}</tbody></table>`}
-function renderMonth(){const d=state.months[currentMonth];const c=calc(currentMonth);document.getElementById("monthTitle").textContent=currentMonth;document.getElementById("yourIncome").value=d.income.your;document.getElementById("husbandIncome").value=d.income.husband;document.getElementById("fixedTable").innerHTML=tableFixed(d);document.getElementById("cardTable").innerHTML=tableCards(d);document.getElementById("monthlyTable").innerHTML=tableMonthly(d,c)}
-function tableFixed(d){return `<table><thead><tr><th>Expense</th><th>Amount</th><th>Paid?</th><th>Remarks</th></tr></thead><tbody>${d.fixed.map((x,i)=>`<tr class="${x.paid==="Yes"?"paid-row":""}"><td>${esc(x.name)}</td><td class="money">${money(x.amount)}</td><td><select onchange="setFixed(${i},this.value)"><option ${x.paid==="No"?"selected":""}>No</option><option ${x.paid==="Yes"?"selected":""}>Yes</option></select></td><td><input value="${esc(x.remarks)}" onchange="setFixedRemark(${i},this.value)"></td></tr>`).join("")}</tbody></table>`}
-function tableCards(d){return `<table><thead><tr><th>Credit card</th><th>Bill</th><th>Status</th><th>Paid amount</th><th>Pending</th><th>Due date</th></tr></thead><tbody>${d.cards.map((x,i)=>`<tr class="${x.status==="Yes"?"paid-row":""}"><td>${esc(x.name)}</td><td class="money">${money(x.amount)}</td><td><select onchange="setCardStatus(${i},this.value)"><option ${x.status==="No"?"selected":""}>No</option><option ${x.status==="Partial"?"selected":""}>Partial</option><option ${x.status==="Yes"?"selected":""}>Yes</option></select></td><td class="money">${money(x.status==="Partial"?x.paidAmount:x.status==="Yes"?x.amount:0)}</td><td class="money">${money(Math.max(0,x.amount-(x.status==="Partial"?x.paidAmount:x.status==="Yes"?x.amount:0)))}</td><td>${x.dueDate||"—"}</td></tr>`).join("")}</tbody></table>`}
+function renderMonth(){const d=state.months[currentMonth];const c=calc(currentMonth);document.getElementById("monthTitle").textContent=currentMonth;const wifeLabel=document.querySelector("label[for=yourIncome]");document.getElementById("yourIncome").value=d.income.your;document.getElementById("husbandIncome").value=d.income.husband;const il=document.querySelector("#yourIncome")?.parentElement;if(il)il.firstChild.textContent="Wife income";document.getElementById("fixedTable").innerHTML=tableFixed(d);document.getElementById("cardTable").innerHTML=tableCards(d);document.getElementById("monthlyTable").innerHTML=tableMonthly(d,c)}
+function tableFixed(d){return `<div class="table-tools"><button class="table-add" onclick="addFixedRow()">＋ Add row</button><span class="table-hint">Edit expense and amount directly</span></div><div class="table-wrap"><table class="finance-table fixed-table"><thead><tr><th>Expense</th><th>Amount</th><th>Paid?</th><th>Remarks</th><th></th></tr></thead><tbody>${d.fixed.map((x,i)=>`<tr class="${x.paid==="Yes"?"paid-row":""}"><td><input class="cell-edit name-edit" value="${esc(x.name)}" onchange="setFixedName(${i},this.value)"></td><td><input class="cell-edit amount-edit" type="number" value="${num(x.amount)}" onchange="setFixedAmount(${i},this.value)"></td><td><select onchange="setFixed(${i},this.value)"><option ${x.paid==="No"?"selected":""}>No</option><option ${x.paid==="Yes"?"selected":""}>Yes</option></select></td><td><input class="cell-edit" value="${esc(x.remarks)}" onchange="setFixedRemark(${i},this.value)"></td><td class="action-cell"><button class="delete-row" onclick="deleteFixedRow(${i})" aria-label="Delete expense">×</button></td></tr>`).join("")}</tbody></table></div>`}
+function tableCards(d){return `<div class="table-tools"><button class="table-add" onclick="addCardRow()">＋ Add row</button><span class="table-hint">Edit card and bill directly</span></div><div class="table-wrap"><table class="finance-table card-table"><thead><tr><th>Credit card</th><th>Bill</th><th>Status</th><th>Paid</th><th>Pending</th><th>Due date</th><th></th></tr></thead><tbody>${d.cards.map((x,i)=>`<tr class="${x.status==="Yes"?"paid-row":""}"><td><input class="cell-edit name-edit" value="${esc(x.name)}" onchange="setCardName(${i},this.value)"></td><td><input class="cell-edit amount-edit" type="number" value="${num(x.amount)}" onchange="setCardAmount(${i},this.value)"></td><td><select onchange="setCardStatus(${i},this.value)"><option ${x.status==="No"?"selected":""}>No</option><option ${x.status==="Partial"?"selected":""}>Partial</option><option ${x.status==="Yes"?"selected":""}>Yes</option></select></td><td class="money">${money(x.status==="Partial"?x.paidAmount:x.status==="Yes"?x.amount:0)}</td><td class="money">${money(Math.max(0,x.amount-(x.status==="Partial"?x.paidAmount:x.status==="Yes"?x.amount:0)))}</td><td>${x.dueDate||"—"}</td><td class="action-cell"><button class="delete-row" onclick="deleteCardRow(${i})" aria-label="Delete card">×</button></td></tr>`).join("")}</tbody></table></div>`}
 function tableMonthly(d,c){return `<table><thead><tr><th>Category</th><th>Budget</th><th>Actual spent</th><th>Difference</th></tr></thead><tbody>${d.monthly.map((x,i)=>`<tr><td>${esc(x.name)}</td><td class="money">${money(x.planned)}</td><td><input type="number" value="${x.actual}" onchange="setActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.planned)}</th><th class="money">${money(c.monthly)}</th><th class="money">${money(c.planned-c.monthly)}</th></tr></tfoot></table>`}
-function setFixed(i,v){
-  const d=state.months[currentMonth], x=d.fixed[i];
-  x.paid=v;
-  const isMummy=/^mummy\s*loan$/i.test(String(x.name||"").trim());
-  if(isMummy){
-    state.parents=state.parents||[];
-    const matches=state.parents.filter(p=>p._source==="mummyLoan" && p.month===currentMonth);
-    if(v==="Yes"){
-      if(matches.length){
-        matches.forEach(p=>{p.paidByMe=num(x.amount);p.reason="Mummy Loan";p.person=p.person||"Parents";p.received=num(p.received)||0;});
-      }else{
-        state.parents.push({month:currentMonth,person:"Parents",reason:"Mummy Loan",paidByMe:num(x.amount),received:0,remarks:"Auto-linked from Fixed Expenses",_source:"mummyLoan"});
-      }
-    }else{
-      state.parents=state.parents.filter(p=>!(p._source==="mummyLoan" && p.month===currentMonth));
-    }
-  }
-  saveLocal();render();cloudSave();
-}
+function setFixed(i,v){const x=state.months[currentMonth].fixed[i];x.paid=v;if(isMummyLoan(x))syncMummyLoanForMonth(currentMonth);saveLocal();render();cloudSave()}
+function setFixedName(i,v){const x=state.months[currentMonth].fixed[i];const was=isMummyLoan(x);x.name=v;if(was||isMummyLoan(x))syncMummyLoanForMonth(currentMonth);saveLocal();render();cloudSave()}
+function setFixedAmount(i,v){const x=state.months[currentMonth].fixed[i];x.amount=num(v);if(isMummyLoan(x))syncMummyLoanForMonth(currentMonth);saveLocal();render();cloudSave()}
 function setFixedRemark(i,v){state.months[currentMonth].fixed[i].remarks=v;saveLocal();cloudSave()}
+function addFixedRow(){state.months[currentMonth].fixed.push({name:"New expense",amount:0,paid:"No",remarks:""});saveLocal();render();cloudSave()}
+function deleteFixedRow(i){if(!confirm("Delete this fixed expense?"))return;const x=state.months[currentMonth].fixed[i];const mummy=isMummyLoan(x);state.months[currentMonth].fixed.splice(i,1);if(mummy)syncMummyLoanForMonth(currentMonth);saveLocal();render();cloudSave()}
+function setCardName(i,v){state.months[currentMonth].cards[i].name=v;saveLocal();render();cloudSave()}
+function setCardAmount(i,v){const x=state.months[currentMonth].cards[i];x.amount=num(v);if(x.status==="Yes")x.paidAmount=x.amount;if(x.status==="Partial")x.paidAmount=Math.min(x.paidAmount||0,x.amount);saveLocal();render();cloudSave()}
+function addCardRow(){state.months[currentMonth].cards.push({name:"New card",amount:0,status:"No",paidAmount:0,dueDate:"",remarks:""});saveLocal();render();cloudSave()}
+function deleteCardRow(i){if(!confirm("Delete this credit card?"))return;state.months[currentMonth].cards.splice(i,1);saveLocal();render();cloudSave()}
 function setCardStatus(i,v){const x=state.months[currentMonth].cards[i];if(v==="Partial"){openPartial(i);return}x.status=v;x.paidAmount=v==="Yes"?x.amount:0;if(v==="No")x.dueDate="";saveLocal();render();cloudSave()}
 function openPartial(i){const x=state.months[currentMonth].cards[i];document.getElementById("modalTitle").textContent="Partial payment — "+x.name;document.getElementById("modalBody").innerHTML=`<label>Amount paid<input id="partialAmt" type="number" value="${x.paidAmount||0}" min="0" max="${x.amount}"></label><label>Due date<input id="partialDate" type="date" value="${x.dueDate||""}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="savePartial(${i})">Save payment</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function savePartial(i){const x=state.months[currentMonth].cards[i];x.status="Partial";x.paidAmount=Math.min(x.amount,num(document.getElementById("partialAmt").value));x.dueDate=document.getElementById("partialDate").value;saveLocal();closeModal();render();cloudSave()}
