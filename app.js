@@ -19,7 +19,7 @@ function tableCards(d){return `<table><thead><tr><th>Credit card</th><th>Bill</t
 function tableMonthly(d,c){return `<table><thead><tr><th>Category</th><th>Budget</th><th>Actual spent</th><th>Difference</th></tr></thead><tbody>${d.monthly.map((x,i)=>`<tr><td>${esc(x.name)}</td><td class="money">${money(x.planned)}</td><td><input type="number" value="${x.actual}" onchange="setActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.planned)}</th><th class="money">${money(c.monthly)}</th><th class="money">${money(c.planned-c.monthly)}</th></tr></tfoot></table>`}
 function setFixed(i,v){state.months[currentMonth].fixed[i].paid=v;cloudSave();render()}
 function setFixedRemark(i,v){state.months[currentMonth].fixed[i].remarks=v;saveLocal()}
-function setCardStatus(i,v){let x=state.months[currentMonth].cards[i];if(v==="Partial"){openPartial(i)}else{x.status=v;if(v==="Yes")x.paidAmount=x.amount;else x.paidAmount=0;saveLocal();render()}}
+function setCardStatus(i,v){let x=state.months[currentMonth].cards[i];if(v==="Partial"){openPartial(i)}else{x.status=v;if(v==="Yes")x.paidAmount=x.amount;else x.paidAmount=0;cloudSave();render()}}
 function openPartial(i){let x=state.months[currentMonth].cards[i];document.getElementById("modalTitle").textContent="Partial payment — "+x.name;document.getElementById("modalBody").innerHTML=`<label>Amount paid<input id="partialAmt" type="number" value="${x.paidAmount||0}" min="0" max="${x.amount}"></label><label>Due date<input id="partialDate" type="date" value="${x.dueDate||""}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="savePartial(${i})">Save payment</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function savePartial(i){let x=state.months[currentMonth].cards[i];x.status="Partial";x.paidAmount=Math.min(x.amount,num(document.getElementById("partialAmt").value));x.dueDate=document.getElementById("partialDate").value;cloudSave();closeModal();render()}
 function setActual(i,v){state.months[currentMonth].monthly[i].actual=num(v);cloudSave();renderDashboard()}
@@ -33,48 +33,15 @@ function setParentReceived(i,v){state.parents[i].received=num(v);cloudSave();ren
 function addParentRow(){document.getElementById("modalTitle").textContent="Add receivable";document.getElementById("modalBody").innerHTML=`<label>Month<input id="prMonth" value="${currentMonth}"></label><label>Person<input id="prPerson" value="Parents"></label><label>Reason<input id="prReason"></label><label>Amount paid by me<input id="prPaid" type="number"></label><label>Amount received<input id="prRec" type="number" value="0"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveParent()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveParent(){state.parents.push({month:document.getElementById("prMonth").value,person:document.getElementById("prPerson").value,reason:document.getElementById("prReason").value,paidByMe:num(document.getElementById("prPaid").value),received:num(document.getElementById("prRec").value),remarks:""});cloudSave();closeModal();renderParents()}
 function renderYearly(){const year=document.getElementById("yearSelect").value;const ms=months().filter(m=>m.endsWith(year));let rows=ms.map(m=>{let c=calc(m);let b=state.business[m];let bo=(state.parents||[]).filter(x=>x.month===m).reduce((a,x)=>a+Math.max(0,num(x.paidByMe)-num(x.received)),0);return `<tr><td>${m}</td><td class="money">${money(c.income)}</td><td class="money">${money(c.fixed)}</td><td class="money">${money(c.cards)}</td><td class="money">${money(c.totalExpenses)}</td><td class="money">${money(c.monthly)}</td><td class="money">${money(c.balance)}</td><td class="money">${money(b?.income||0)}</td><td class="money">${money(bo)}</td></tr>`}).join("");document.getElementById("yearlyTable").innerHTML=`<table><thead><tr><th>Month</th><th>Income</th><th>Fixed</th><th>Cards</th><th>Total expenses</th><th>Expenses/savings</th><th>Cash left</th><th>Business income</th><th>Parents owed</th></tr></thead><tbody>${rows}</tbody></table>`}
-let cloudSession=null;
-async function api(path, options={}){
-  const headers=Object.assign({"apikey":SB_KEY,"Content-Type":"application/json"}, options.headers||{});
-  const r=await fetch(SB_URL+path,{...options,headers});
-  let body=null; try{body=await r.json()}catch(e){}
-  if(!r.ok) throw new Error(body?.msg||body?.message||body?.error_description||`Request failed (${r.status})`);
-  return body;
-}
-async function initCloud(){
-  cloud=!!(SB_URL&&SB_KEY);
-  if(!cloud){document.getElementById("syncBtn").textContent="Cloud setup needed";return render()}
-  try{
-    const raw=localStorage.getItem("familyFinanceAuthV1");
-    if(raw){
-      const sess=JSON.parse(raw);
-      if(sess?.access_token&&sess?.user){cloudSession=sess; await pullCloud(); document.getElementById("syncBtn").textContent="Cloud synced";}
-      else document.getElementById("syncBtn").textContent="Cloud login";
-    } else document.getElementById("syncBtn").textContent="Cloud login";
-  }catch(e){cloudSession=null;localStorage.removeItem("familyFinanceAuthV1");document.getElementById("syncBtn").textContent="Cloud login"}
-  render();
-}
-async function pullCloud(){
-  if(!cloudSession)return;
-  const r=await api(`/rest/v1/finance_profiles?id=eq.${encodeURIComponent(cloudSession.user.id)}&select=data`,{headers:{Authorization:`Bearer ${cloudSession.access_token}`}});
-  if(r?.[0]?.data) state=r[0].data;
-}
-async function pushCloud(){
-  if(!cloudSession)return;
-  await api('/rest/v1/finance_profiles',{method:'POST',headers:{Authorization:`Bearer ${cloudSession.access_token}`,Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({id:cloudSession.user.id,data:state,updated_at:new Date().toISOString()})});
-}
-async function cloudSave(){saveLocal();if(cloudSession){try{await pushCloud()}catch(e){document.getElementById("saveState").textContent="Saved on device · cloud sync failed"}}}
+async function initCloud(){if(!SB_URL||!SB_KEY)return;supabase=window.supabase.createClient(SB_URL,SB_KEY);cloud=true;try{const {data:{session}}=await supabase.auth.getSession();if(session){const r=await supabase.from("finance_profiles").select("data").eq("id",session.user.id).maybeSingle();if(r.data?.data)state=r.data.data;else await pushCloud()}document.getElementById("syncBtn").textContent=session?"Cloud synced":"Sign in";}catch(e){cloud=false;document.getElementById("syncBtn").textContent="Cloud unavailable"}render()}
+async function pushCloud(){if(!supabase)return;const {data:{user}}=await supabase.auth.getUser();if(user)await supabase.from("finance_profiles").upsert({id:user.id,data:state,updated_at:new Date().toISOString()})}
+async function cloudSave(){saveLocal();if(supabase)await pushCloud()}
 document.getElementById("dashMonth").addEventListener("change",e=>{currentMonth=e.target.value;render()});
 document.getElementById("monthSelect").addEventListener("change",e=>{currentMonth=e.target.value;render()});
 document.getElementById("yearSelect").addEventListener("change",renderYearly);
 document.getElementById("yourIncome").addEventListener("change",e=>{state.months[currentMonth].income.your=num(e.target.value);cloudSave();renderDashboard()});
 document.getElementById("husbandIncome").addEventListener("change",e=>{state.months[currentMonth].income.husband=num(e.target.value);cloudSave();renderDashboard()});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
-function openAuth(){document.getElementById("authError").textContent="";document.getElementById("authModal").classList.remove("hidden");setTimeout(()=>document.getElementById("authEmail").focus(),50)}
-function closeAuth(){document.getElementById("authModal").classList.add("hidden")}
-function authValues(){const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){document.getElementById("authError").textContent="Enter your email and password.";return null}if(password.length<6){document.getElementById("authError").textContent="Password must be at least 6 characters.";return null}return {email,password}}
-async function signInCloud(){const v=authValues();if(!v)return;const btn=document.querySelector("#authModal .primary");btn.disabled=true;btn.textContent="Signing in…";try{const r=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify(v)});cloudSession={access_token:r.access_token,refresh_token:r.refresh_token,user:r.user};localStorage.setItem("familyFinanceAuthV1",JSON.stringify(cloudSession));await pullCloud();await pushCloud();document.getElementById("syncBtn").textContent="Cloud synced";saveLocal();closeAuth();render()}catch(e){document.getElementById("authError").textContent=e.message}finally{btn.disabled=false;btn.textContent="Sign in"}}
-async function signUpCloud(){const v=authValues();if(!v)return;const btn=document.querySelector("#authModal .small:nth-of-type(2)");btn.disabled=true;btn.textContent="Creating…";try{const r=await api('/auth/v1/signup',{method:'POST',body:JSON.stringify(v)});if(r.access_token){cloudSession={access_token:r.access_token,refresh_token:r.refresh_token,user:r.user};localStorage.setItem("familyFinanceAuthV1",JSON.stringify(cloudSession));await pushCloud();document.getElementById("syncBtn").textContent="Cloud synced";saveLocal();closeAuth();render()}else{document.getElementById("authError").textContent="Account created. Check your email to confirm your account, then sign in."}}catch(e){document.getElementById("authError").textContent=e.message}finally{btn.disabled=false;btn.textContent="Create account"}}
-document.getElementById("syncBtn").addEventListener("click",openAuth);
+document.getElementById("syncBtn").addEventListener("click",async()=>{if(!supabase){alert("Cloud mode is ready, but Supabase credentials are not configured yet. See README.");return}const email=prompt("Email");if(!email)return;const password=prompt("Password (6+ characters)");if(!password)return;let r=await supabase.auth.signInWithPassword({email,password});if(r.error)r=await supabase.auth.signUp({email,password});if(r.error)alert(r.error.message);else{await pushCloud();document.getElementById("syncBtn").textContent="Cloud synced";}});
 document.getElementById("resetBtn").addEventListener("click",()=>{if(confirm("Reset this browser to the original Excel-imported data? This does not delete cloud data.")){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA);render()}});
 loadLocal();render();initCloud();

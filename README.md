@@ -24,7 +24,3 @@ The anon/public Supabase key is intended for browser use; the database is protec
 
 ## Current limitations
 This is a first deployable version. It deliberately keeps the data model simple (one JSON document per user) so it is easy to deploy and preserve the workbook's existing structure. A later version can add recurring expenses, notifications, attachments, richer charts, exports, and shared family accounts.
-
-
-## Supabase browser client
-The app loads the Supabase JS v2 UMD client from jsDelivr before app.js.
