@@ -23,14 +23,37 @@ function tableFixed(d){return `<div class="table-actions"><button class="small" 
 function addFixedRow(){state.months[currentMonth].fixed.push({name:"New expense",amount:0,paid:"No",remarks:""});saveLocal();render();cloudSave()}
 function deleteFixedRow(i){if(!confirm("Delete this fixed expense?"))return;state.months[currentMonth].fixed.splice(i,1);saveLocal();render();cloudSave()}
 function setFixedName(i,v){state.months[currentMonth].fixed[i].name=v;saveLocal();renderDashboard();cloudSave()}
-function setFixedAmount(i,v){state.months[currentMonth].fixed[i].amount=num(v);saveLocal();renderDashboard();cloudSave()}
+function setFixedAmount(i,v){
+  const x=state.months[currentMonth].fixed[i];
+  x.amount=num(v);
+  if(String(x.name||"").trim().toLowerCase()==="mummy loan" && x.paid==="Yes")syncMummyLoanToParents(currentMonth);
+  saveLocal();renderDashboard();renderParents();cloudSave();
+}
 function tableCards(d){return `<div class="table-actions"><button class="small" onclick="addCardRow()">+ Add row</button></div><table><thead><tr><th>Credit card / Heading</th><th>Bill</th><th>Status</th><th>Paid amount</th><th>Pending</th><th>Due date</th><th></th></tr></thead><tbody>${d.cards.map((x,i)=>`<tr class="${x.status==="Yes"?"paid-row":""}"><td><input value="${esc(x.name)}" onchange="setCardName(${i},this.value)"></td><td><input type="number" value="${num(x.amount)}" onchange="setCardAmount(${i},this.value)"></td><td><select onchange="setCardStatus(${i},this.value)"><option ${x.status==="No"?"selected":""}>No</option><option ${x.status==="Partial"?"selected":""}>Partial</option><option ${x.status==="Yes"?"selected":""}>Yes</option></select></td><td class="money">${money(x.status==="Partial"?x.paidAmount:x.status==="Yes"?x.amount:0)}</td><td class="money">${money(Math.max(0,x.amount-(x.status==="Partial"?x.paidAmount:x.status==="Yes"?x.amount:0)))}</td><td>${x.dueDate||"—"}</td><td><button class="small" onclick="deleteCardRow(${i})">Delete</button></td></tr>`).join("")}</tbody></table>`}
 function addCardRow(){state.months[currentMonth].cards.push({name:"New card",amount:0,status:"No",paidAmount:0,dueDate:""});saveLocal();render();cloudSave()}
 function deleteCardRow(i){if(!confirm("Delete this credit card?"))return;state.months[currentMonth].cards.splice(i,1);saveLocal();render();cloudSave()}
 function setCardName(i,v){state.months[currentMonth].cards[i].name=v;saveLocal();renderDashboard();cloudSave()}
 function setCardAmount(i,v){const x=state.months[currentMonth].cards[i];x.amount=num(v);if(x.status==="Yes")x.paidAmount=x.amount;if(x.status==="Partial")x.paidAmount=Math.min(num(x.paidAmount),x.amount);saveLocal();render();cloudSave()}
 function tableMonthly(d,c){return `<table><thead><tr><th>Category</th><th>Budget</th><th>Actual spent</th><th>Difference</th></tr></thead><tbody>${d.monthly.map((x,i)=>`<tr><td>${esc(x.name)}</td><td class="money">${money(x.planned)}</td><td><input type="number" value="${x.actual}" onchange="setActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.planned)}</th><th class="money">${money(c.monthly)}</th><th class="money">${money(c.planned-c.monthly)}</th></tr></tfoot></table>`}
-function setFixed(i,v){state.months[currentMonth].fixed[i].paid=v;saveLocal();render();cloudSave()}
+function syncMummyLoanToParents(month){
+  const d=state.months[month];
+  if(!d)return;
+  const loan=d.fixed.find(x=>String(x.name||"").trim().toLowerCase()==="mummy loan");
+  if(!loan || loan.paid!=="Yes")return;
+  state.parents=state.parents||[];
+  let row=state.parents.find(x=>x.month===month && String(x.person||"").trim().toLowerCase()==="mummy" && /mummy loan/i.test(String(x.reason||"")));
+  if(!row){
+    row={month,person:"Mummy",reason:"Mummy loan reimbursement",paidByMe:0,received:0,remarks:"Automatically added when Mummy Loan is marked Yes"};
+    state.parents.push(row);
+  }
+  row.paidByMe=num(loan.amount);
+  row.remarks="Automatically linked to Mummy Loan";
+}
+function setFixed(i,v){
+  state.months[currentMonth].fixed[i].paid=v;
+  if(String(state.months[currentMonth].fixed[i].name||"").trim().toLowerCase()==="mummy loan" && v==="Yes")syncMummyLoanToParents(currentMonth);
+  saveLocal();render();cloudSave();
+}
 function setFixedRemark(i,v){state.months[currentMonth].fixed[i].remarks=v;saveLocal();cloudSave()}
 function setCardStatus(i,v){const x=state.months[currentMonth].cards[i];if(v==="Partial"){openPartial(i);return}x.status=v;x.paidAmount=v==="Yes"?x.amount:0;if(v==="No")x.dueDate="";saveLocal();render();cloudSave()}
 function openPartial(i){const x=state.months[currentMonth].cards[i];document.getElementById("modalTitle").textContent="Partial payment — "+x.name;document.getElementById("modalBody").innerHTML=`<label>Amount paid<input id="partialAmt" type="number" value="${x.paidAmount||0}" min="0" max="${x.amount}"></label><label>Due date<input id="partialDate" type="date" value="${x.dueDate||""}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="savePartial(${i})">Save payment</button></div>`;document.getElementById("modal").classList.remove("hidden")}
