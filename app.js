@@ -33,11 +33,6 @@ function setParentReceived(i,v){state.parents[i].received=num(v);cloudSave();ren
 function addParentRow(){document.getElementById("modalTitle").textContent="Add receivable";document.getElementById("modalBody").innerHTML=`<label>Month<input id="prMonth" value="${currentMonth}"></label><label>Person<input id="prPerson" value="Parents"></label><label>Reason<input id="prReason"></label><label>Amount paid by me<input id="prPaid" type="number"></label><label>Amount received<input id="prRec" type="number" value="0"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveParent()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveParent(){state.parents.push({month:document.getElementById("prMonth").value,person:document.getElementById("prPerson").value,reason:document.getElementById("prReason").value,paidByMe:num(document.getElementById("prPaid").value),received:num(document.getElementById("prRec").value),remarks:""});cloudSave();closeModal();renderParents()}
 function renderYearly(){const year=document.getElementById("yearSelect").value;const ms=months().filter(m=>m.endsWith(year));let rows=ms.map(m=>{let c=calc(m);let b=state.business[m];let bo=(state.parents||[]).filter(x=>x.month===m).reduce((a,x)=>a+Math.max(0,num(x.paidByMe)-num(x.received)),0);return `<tr><td>${m}</td><td class="money">${money(c.income)}</td><td class="money">${money(c.fixed)}</td><td class="money">${money(c.cards)}</td><td class="money">${money(c.totalExpenses)}</td><td class="money">${money(c.monthly)}</td><td class="money">${money(c.balance)}</td><td class="money">${money(b?.income||0)}</td><td class="money">${money(bo)}</td></tr>`}).join("");document.getElementById("yearlyTable").innerHTML=`<table><thead><tr><th>Month</th><th>Income</th><th>Fixed</th><th>Cards</th><th>Total expenses</th><th>Expenses/savings</th><th>Cash left</th><th>Business income</th><th>Parents owed</th></tr></thead><tbody>${rows}</tbody></table>`}
-async function initCloud(){if(!SB_URL||!SB_KEY||!window.supabase){document.getElementById("syncBtn").textContent="Cloud login";return}supabase=window.supabase.createClient(SB_URL,SB_KEY);try{const {data:{session}}=await supabase.auth.getSession();if(session){cloud=true;const r=await supabase.from("finance_profiles").select("data").eq("id",session.user.id).maybeSingle();if(r.error)throw r.error;if(r.data?.data?.months){state=r.data.data}else{await pushCloud()}document.getElementById("syncBtn").textContent="Cloud synced";saveLocal()}else{cloud=false;document.getElementById("syncBtn").textContent="Cloud login"}}catch(e){cloud=false;document.getElementById("syncBtn").textContent="Cloud login";console.error(e)}render()}
-async function pushCloud(){if(!supabase)return;const {data:{user}}=await supabase.auth.getUser();if(!user)return;const r=await supabase.from("finance_profiles").upsert({id:user.id,data:state,updated_at:new Date().toISOString()});if(r.error)throw r.error}
-async function pullCloud(){if(!supabase)return false;const {data:{user}}=await supabase.auth.getUser();if(!user)return false;const r=await supabase.from("finance_profiles").select("data").eq("id",user.id).maybeSingle();if(r.error)throw r.error;if(r.data?.data?.months){state=r.data.data;return true}return false}
-async function cloudSave(){saveLocal();if(!supabase)return;const {data:{session}}=await supabase.auth.getSession();if(!session)return;try{await pushCloud();document.getElementById("saveState").textContent="Synced to cloud";document.getElementById("syncBtn").textContent="Cloud synced"}catch(e){console.error(e);document.getElementById("saveState").textContent="Saved on this device"}}
-document.getElementById("dashMonth").value=currentMonth;document.getElementById("monthSelect").value=currentMonth;document.getElementById("yearSelect").value=document.getElementById("yearSelect").value||"2026"}
 function render(){renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly()}
 function renderDashboard(){const c=calc(currentMonth),d=state.months[currentMonth];document.getElementById("monthLabel").textContent=currentMonth;document.getElementById("kpis").innerHTML=[["Total income",c.income],["Fixed paid",c.fixed],["Cards paid",c.cards],["Final balance",c.balance]].map(x=>`<div class="kpi"><div class="label">${x[0]}</div><div class="value">${money(x[1])}</div></div>`).join("");document.getElementById("position").innerHTML=`<div class="rowline"><span>Fixed</span><div class="bar"><i style="width:${Math.min(100,c.income?c.fixed/c.income*100:0)}%"></i></div><b>${money(c.fixed)}</b></div><div class="rowline"><span>Cards</span><div class="bar"><i style="width:${Math.min(100,c.income?c.cards/c.income*100:0)}%"></i></div><b>${money(c.cards)}</b></div><div class="rowline"><span>Monthly</span><div class="bar"><i style="width:${Math.min(100,c.income?c.monthly/c.income*100:0)}%"></i></div><b>${money(c.monthly)}</b></div>`;const funds=d.monthly.filter(x=>/Fund|SIP|RD/.test(x.name));document.getElementById("funds").innerHTML=funds.map(x=>`<div class="rowline"><span>${esc(x.name)}</span><div class="bar"><i style="width:${Math.min(100,x.planned?x.actual/x.planned*100:0)}%"></i></div><b>${money(x.actual)}</b></div>`).join("")||`<div class="empty">No fund entries</div>`;document.getElementById("cardSummary").innerHTML=`<table><thead><tr><th>Card</th><th>Bill</th><th>Status</th><th>Counted</th></tr></thead><tbody>${d.cards.map(x=>{let p=x.status==="Yes"?x.amount:x.status==="Partial"?x.paidAmount:0;return `<tr><td>${esc(x.name)}</td><td class="money">${money(x.amount)}</td><td><span class="status ${x.status.toLowerCase()}">${x.status}</span></td><td class="money">${money(p)}</td></tr>`}).join("")}</tbody></table>`}
 function renderMonth(){const d=state.months[currentMonth];const c=calc(currentMonth);document.getElementById("monthTitle").textContent=currentMonth;document.getElementById("yourIncome").value=d.income.your;document.getElementById("husbandIncome").value=d.income.husband;document.getElementById("fixedTable").innerHTML=tableFixed(d);document.getElementById("cardTable").innerHTML=tableCards(d);document.getElementById("monthlyTable").innerHTML=tableMonthly(d,c)}
@@ -60,9 +55,48 @@ function setParentReceived(i,v){state.parents[i].received=num(v);cloudSave();ren
 function addParentRow(){document.getElementById("modalTitle").textContent="Add receivable";document.getElementById("modalBody").innerHTML=`<label>Month<input id="prMonth" value="${currentMonth}"></label><label>Person<input id="prPerson" value="Parents"></label><label>Reason<input id="prReason"></label><label>Amount paid by me<input id="prPaid" type="number"></label><label>Amount received<input id="prRec" type="number" value="0"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveParent()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveParent(){state.parents.push({month:document.getElementById("prMonth").value,person:document.getElementById("prPerson").value,reason:document.getElementById("prReason").value,paidByMe:num(document.getElementById("prPaid").value),received:num(document.getElementById("prRec").value),remarks:""});cloudSave();closeModal();renderParents()}
 function renderYearly(){const year=document.getElementById("yearSelect").value;const ms=months().filter(m=>m.endsWith(year));let rows=ms.map(m=>{let c=calc(m);let b=state.business[m];let bo=(state.parents||[]).filter(x=>x.month===m).reduce((a,x)=>a+Math.max(0,num(x.paidByMe)-num(x.received)),0);return `<tr><td>${m}</td><td class="money">${money(c.income)}</td><td class="money">${money(c.fixed)}</td><td class="money">${money(c.cards)}</td><td class="money">${money(c.totalExpenses)}</td><td class="money">${money(c.monthly)}</td><td class="money">${money(c.balance)}</td><td class="money">${money(b?.income||0)}</td><td class="money">${money(bo)}</td></tr>`}).join("");document.getElementById("yearlyTable").innerHTML=`<table><thead><tr><th>Month</th><th>Income</th><th>Fixed</th><th>Cards</th><th>Total expenses</th><th>Expenses/savings</th><th>Cash left</th><th>Business income</th><th>Parents owed</th></tr></thead><tbody>${rows}</tbody></table>`}
-async function initCloud(){if(!SB_URL||!SB_KEY)return;supabase=window.supabase.createClient(SB_URL,SB_KEY);cloud=true;try{const {data:{session}}=await supabase.auth.getSession();if(session){const r=await supabase.from("finance_profiles").select("data").eq("id",session.user.id).maybeSingle();if(r.data?.data)state=r.data.data;else await pushCloud()}document.getElementById("syncBtn").textContent=session?"Cloud synced":"Sign in";}catch(e){cloud=false;document.getElementById("syncBtn").textContent="Cloud unavailable"}render()}
-async function pushCloud(){if(!supabase)return;const {data:{user}}=await supabase.auth.getUser();if(user)await supabase.from("finance_profiles").upsert({id:user.id,data:state,updated_at:new Date().toISOString()})}
-async function cloudSave(){saveLocal();if(supabase)await pushCloud()}
+async function pullCloud(){
+  if(!supabase) return false;
+  const {data:{user},error:userError}=await supabase.auth.getUser();
+  if(userError || !user) return false;
+  const r=await supabase.from("finance_profiles").select("data").eq("id",user.id).maybeSingle();
+  if(r.error) throw r.error;
+  if(r.data && r.data.data && r.data.data.months){ state=r.data.data; return true; }
+  return false;
+}
+async function pushCloud(){
+  if(!supabase) return;
+  const {data:{user},error:userError}=await supabase.auth.getUser();
+  if(userError || !user) return;
+  const r=await supabase.from("finance_profiles").upsert({id:user.id,data:state,updated_at:new Date().toISOString()});
+  if(r.error) throw r.error;
+}
+async function cloudSave(){
+  saveLocal();
+  if(!supabase) return;
+  try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(session){ await pushCloud(); cloud=true; document.getElementById("saveState").textContent="Synced to cloud"; document.getElementById("syncBtn").textContent="Cloud synced"; }
+  }catch(e){ console.error("Cloud save failed",e); }
+}
+async function initCloud(){
+  if(!SB_URL || !SB_KEY || !window.supabase){ cloud=false; return; }
+  supabase=window.supabase.createClient(SB_URL,SB_KEY);
+  try{
+    const {data:{session}}=await supabase.auth.getSession();
+    if(session){
+      cloud=true;
+      const found=await pullCloud();
+      if(!found) await pushCloud();
+      document.getElementById("syncBtn").textContent="Cloud synced";
+      saveLocal();
+    }else{
+      cloud=false;
+      document.getElementById("syncBtn").textContent="Cloud login";
+    }
+  }catch(e){ cloud=false; document.getElementById("syncBtn").textContent="Cloud login"; console.error(e); }
+  render();
+}
 document.getElementById("dashMonth").addEventListener("change",e=>{currentMonth=e.target.value;render()});
 document.getElementById("monthSelect").addEventListener("change",e=>{currentMonth=e.target.value;render()});
 document.getElementById("yearSelect").addEventListener("change",renderYearly);
