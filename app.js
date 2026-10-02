@@ -9,12 +9,41 @@ let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", clo
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
+function monthLabelToKey(label){
+  const d=new Date(`1 ${label}`);
+  return Number.isNaN(d.getTime())?"":`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+}
+function monthKeyToLabel(key){
+  const m=String(key||"").match(/^(\d{4})-(\d{2})$/);
+  if(!m)return "";
+  const d=new Date(Number(m[1]),Number(m[2])-1,1);
+  return d.toLocaleString("en-US",{month:"long",year:"numeric"});
+}
 function months(){
-  const order=["October 2026","November 2026","December 2026",
-    "January 2027","February 2027","March 2027","April 2027","May 2027","June 2027",
-    "July 2027","August 2027","September 2027","October 2027","November 2027","December 2027"];
   const available=Object.keys(state.months||{});
-  return [...order.filter(m=>available.includes(m)),...available.filter(m=>!order.includes(m))];
+  return available.sort((a,b)=>{
+    const ak=monthLabelToKey(a),bk=monthLabelToKey(b);
+    return ak.localeCompare(bk);
+  });
+}
+function blankMonthTemplate(){
+  const source=state.months?.[months()[0]];
+  if(source){
+    const d=structuredClone(source);
+    d.income={your:0,husband:0};
+    d.fixed=(d.fixed||[]).map(x=>({...x,paid:"No"}));
+    d.cards=(d.cards||[]).map(x=>({...x,status:"No",paidAmount:0,dueDate:""}));
+    d.householdExpenses=(d.householdExpenses||[]).map(x=>({...x,actual:0}));
+    d.plannedSavings=(d.plannedSavings||[]).map(x=>({...x,actual:0}));
+    return d;
+  }
+  return {income:{your:0,husband:0},fixed:[],cards:[],householdExpenses:[],plannedSavings:[]};
+}
+function ensureMonth(label){
+  if(!label)return;
+  state.months=state.months||{};
+  if(!state.months[label])state.months[label]=blankMonthTemplate();
+  normalizeMonth(label);
 }
 function normalizeMonth(m){
   const d=state.months?.[m]; if(!d) return;
@@ -46,8 +75,19 @@ function saveLocal(){localStorage.setItem(LS,JSON.stringify(state));setSaveState
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LS));if(x&&x.months&&x.months["October 2026"])state=x}catch(e){}}
 function setSaveState(){const el=document.getElementById("saveState");if(el)el.textContent=cloud?"Synced to cloud":"Saved on this device";const b=document.getElementById("syncBtn");if(b)b.textContent=cloud?"Cloud synced":"Cloud login"}
 function renderSelects(){
-  const opts=months().map(m=>`<option>${esc(m)}</option>`).join("");
-  for(const id of ["dashMonth","monthSelect"]){const el=document.getElementById(id);el.innerHTML=opts;el.value=currentMonth}
+  const value=monthLabelToKey(currentMonth);
+  for(const id of ["dashMonth","monthSelect"]){
+    const el=document.getElementById(id);
+    if(!el)continue;
+    if(el.tagName!=="INPUT" || el.type!=="month"){
+      const input=document.createElement("input");
+      input.id=id; input.type="month"; input.className=el.className||"month-picker";
+      input.min="2020-01"; input.max="2040-12"; input.title="Select month";
+      el.replaceWith(input);
+    }
+    const input=document.getElementById(id);
+    input.value=value;
+  }
 }
 function openView(v){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===v));render()}
 function render(){renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly();setSaveState()}
@@ -134,7 +174,7 @@ function renderBusiness(){const keys=Object.keys(state.business||{});document.ge
 function setBusinessIncome(k,v){state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
 function addBusinessUse(){document.getElementById("modalTitle").textContent="Add business use";document.getElementById("modalBody").innerHTML=`<label>Month${selectHTML("buMonth",months()[0],months())}</label><label>How used<input id="buHow"></label><label>Amount<input id="buAmount" type="number"></label><label>Remarks<input id="buRemarks"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessUse()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveBusinessUse(){state.businessUses=state.businessUses||[];state.businessUses.push({date:new Date().toISOString().slice(0,10),month:document.getElementById("buMonth").value,howUsed:document.getElementById("buHow").value,amount:num(document.getElementById("buAmount").value),remarks:document.getElementById("buRemarks").value});saveLocal();cloudSave();closeModal();renderBusiness()}
-function renderParents(){state.parents=state.parents||[];syncAllMummyLoans();const seen=new Set();const rows=state.parents.map((x,i)=>({x,i,o:Math.max(0,num(x.paidByMe)-num(x.received))})).filter(r=>{const key=String(r.x.month||"").trim().toLowerCase()+"|"+String(r.x.reason||"").trim().toLowerCase();if(seen.has(key))return false;seen.add(key);return true;});const total=rows.reduce((a,r)=>a+r.o,0);document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Paid by me</th><th>Received</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${rows.map(({x,i,o})=>`<tr><td>${esc(x.month)}</td><td class="money">${money(x.paidByMe)}</td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setParentReceived(${i},this.value)"></td><td class="money">${money(o)}</td><td><span class="pill ${o?"pending":"settled"}">${o?"Pending":"Settled"}</span></td></tr>`).join("")||`<tr><td colspan="5" class="empty">No pending receivables.</td></tr>`}</tbody></table></div>`}
+function renderParents(){state.parents=state.parents||[];syncAllMummyLoans();const seen=new Set();const order=months();const rank=new Map(order.map((m,i)=>[m,i]));const rows=state.parents.map((x,i)=>({x,i,o:Math.max(0,num(x.paidByMe)-num(x.received))})).filter(r=>{const key=String(r.x.month||"").trim().toLowerCase()+"|"+String(r.x.reason||"").trim().toLowerCase();if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>{const ar=rank.has(a.x.month)?rank.get(a.x.month):999999;const br=rank.has(b.x.month)?rank.get(b.x.month):999999;if(ar!==br)return ar-br;return String(a.x.month||"").localeCompare(String(b.x.month||""));});const total=rows.reduce((a,r)=>a+r.o,0);document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Paid by me</th><th>Received</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${rows.map(({x,i,o})=>`<tr><td>${esc(x.month)}</td><td class="money">${money(x.paidByMe)}</td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setParentReceived(${i},this.value)"></td><td class="money">${money(o)}</td><td><span class="pill ${o?"pending":"settled"}">${o?"Pending":"Settled"}</span></td></tr>`).join("")||`<tr><td colspan="5" class="empty">No pending receivables.</td></tr>`}</tbody></table></div>`}
 function setParentReceived(i,v){state.parents[i].received=num(v);saveLocal();renderParents();cloudSave()}
 function addParentRow(){document.getElementById("modalTitle").textContent="Add receivable";document.getElementById("modalBody").innerHTML=`<label>Month<input id="prMonth" value="${currentMonth}"></label><label>Amount paid by me<input id="prPaid" type="number"></label><label>Amount received<input id="prRec" type="number" value="0"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveParent()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveParent(){state.parents.push({month:document.getElementById("prMonth").value,person:"Parents",reason:"Other receivable",paidByMe:num(document.getElementById("prPaid").value),received:num(document.getElementById("prRec").value),remarks:"",mummyLoan:false});saveLocal();cloudSave();closeModal();renderParents()}
@@ -159,8 +199,8 @@ async function signInCloud(){const v=authValues();if(!v)return;const btn=documen
 async function signUpCloud(){const v=authValues();if(!v)return;const btn=document.querySelector("#authModal button:nth-of-type(2)");btn.disabled=true;btn.textContent="Creating…";try{const d=await sb("/auth/v1/signup",{method:"POST",body:JSON.stringify({...v,data:{},redirect_to:REDIRECT_URL})});if(d.access_token){saveSession(d);await pushCloud();cloud=true;saveLocal();closeAuth();render()}else{document.getElementById("authError").textContent="Account created. Check your email to confirm your account, then sign in."}}catch(e){document.getElementById("authError").textContent=e.message||"Unable to create account."}finally{btn.disabled=false;btn.textContent="Create account"}}
 function signOutCloud(){localStorage.removeItem(SESSION_KEY);session=null;cloud=false;setSaveState()}
 
-document.getElementById("dashMonth").addEventListener("change",e=>{currentMonth=e.target.value;render()});
-document.getElementById("monthSelect").addEventListener("change",e=>{currentMonth=e.target.value;render()});
+document.getElementById("dashMonth").addEventListener("change",e=>{const label=monthKeyToLabel(e.target.value);if(!label)return;ensureMonth(label);currentMonth=label;render()});
+document.getElementById("monthSelect").addEventListener("change",e=>{const label=monthKeyToLabel(e.target.value);if(!label)return;ensureMonth(label);currentMonth=label;render()});
 document.getElementById("yearSelect").addEventListener("change",renderYearly);
 document.getElementById("yourIncome").addEventListener("change",e=>{state.months[currentMonth].income.your=num(e.target.value);saveLocal();renderDashboard();cloudSave()});
 document.getElementById("husbandIncome").addEventListener("change",e=>{state.months[currentMonth].income.husband=num(e.target.value);saveLocal();renderDashboard();cloudSave()});
