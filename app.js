@@ -190,7 +190,10 @@ function renderParents(){
     .map((x,i)=>({x,i,o:Math.max(0,num(x.paidByMe)-num(x.received))}))
     .filter(r=>{
       const key=monthLabelToKey(r.x.month);
-      return !key || key<=currentKey;
+      // Do not show ordinary/future receivable rows. A future month is shown
+      // only when that month's Monthly tab explicitly has Mummy Loan = Yes.
+      if(key && key>currentKey) return r.x.mummyLoan===true;
+      return true;
     });
   const rows=candidates
     .filter((r,idx,arr)=>{
