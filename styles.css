@@ -98,3 +98,7 @@ body{font-size:14px}
   .finance-table th{padding:6px 4px;font-size:9px}.finance-table td{padding:6px 4px;font-size:12px}.finance-table .cell-input{font-size:12px;padding:4px 3px}.finance-table select{font-size:11px;padding:5px 4px}
   .receivable-total{padding:9px 10px}.receivable-total strong{font-size:19px}
 }
+
+/* Dashboard cash-flow summary */
+.position-summary{display:flex;flex-direction:column;gap:4px}.position-heading{display:flex;justify-content:space-between;align-items:center;padding:2px 0 6px;font-size:12px;color:var(--muted);font-weight:700}.position-heading b{font-size:13px;color:var(--ink)}.rowline span small,.rowline b small{display:block;font-size:10px;color:var(--muted);font-weight:600;margin-top:2px}.available-fund{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:7px;padding:10px 12px;border:1px solid #dfe6e1;border-radius:11px;background:var(--accent-soft)}.available-fund span{font-size:12px;font-weight:700;color:var(--muted)}.available-fund strong{font-size:18px;letter-spacing:-.02em;white-space:nowrap}
+@media(max-width:760px){.position-heading{font-size:11px}.position-heading b{font-size:12px}.rowline span small,.rowline b small{font-size:8px}.available-fund{padding:9px 10px}.available-fund span{font-size:10px}.available-fund strong{font-size:16px}}
