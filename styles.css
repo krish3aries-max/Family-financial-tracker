@@ -118,3 +118,6 @@ body{font-size:14px}
 
 /* Final dashboard and yearly clarity refinements */
 .kpi-note{font-size:9px;line-height:1.2}.kpi:nth-child(4) .kpi-note{font-size:9px}.yearly-note{font-size:11px;color:var(--muted);margin:0 0 8px;font-weight:600}.yearly-wrap{overflow-x:auto}.yearly-table{min-width:1180px}.yearly-table th,.yearly-table td{white-space:nowrap}.yearly-table th{font-size:10px}.yearly-table td{font-size:11px}.saving-after.ok{background:var(--accent-soft);border-color:#dfe8e1}.saving-after.shortfall{background:#faf3ea;border-color:#eadac4}@media(max-width:760px){.kpi-note{font-size:8px}.yearly-note{font-size:9px}.yearly-table{min-width:1100px}}
+
+.savings-note{margin-top:7px;font-size:12px;line-height:1.45;color:var(--muted);font-weight:650;padding:2px 0}.saving-after.ok{background:var(--accent-soft);border-color:#dfe8e1}.saving-after.shortfall{background:#faf3ea;border-color:#eadac4}
+@media(max-width:760px){.savings-note{font-size:11px;line-height:1.4}}
