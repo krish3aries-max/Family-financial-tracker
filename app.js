@@ -134,9 +134,17 @@ function syncMummyLoanParent(month){
   state.parents=state.parents||[];
   const d=state.months[month];
   if(!d) return;
+  const isMummyRow=x=>x.month===month && (x.mummyLoan===true || (String(x.person||"").trim().toLowerCase()==="mummy" && String(x.reason||"").trim().toLowerCase().includes("loan")));
   const loan=(d.fixed||[]).find(x=>String(x.name||"").trim().toLowerCase()==="mummy loan");
-  if(!loan) return;
-  let row=state.parents.find(x=>x.month===month && (x.mummyLoan===true || (String(x.person||"").toLowerCase()==="mummy" && String(x.reason||"").toLowerCase().includes("loan"))));
+
+  // Mummy Loan should appear in Parents ONLY when the Monthly tab says Yes.
+  // If it is No, or the expense was renamed/deleted, remove any stale linked row.
+  if(!loan || loan.paid!=="Yes"){
+    state.parents=state.parents.filter(x=>!isMummyRow(x));
+    return;
+  }
+
+  let row=state.parents.find(isMummyRow);
   if(!row){
     row={month,person:"Mummy",reason:"Mummy loan",paidByMe:0,received:0,remarks:"",mummyLoan:true};
     state.parents.push(row);
@@ -144,7 +152,7 @@ function syncMummyLoanParent(month){
   row.mummyLoan=true;
   row.person="Mummy";
   row.reason="Mummy loan";
-  row.paidByMe=loan.paid==="Yes"?num(loan.amount):0;
+  row.paidByMe=num(loan.amount);
 }
 function setFixed(i,v){const d=state.months[currentMonth];const x=d.fixed[i];x.paid=v;if(String(x.name||"").trim().toLowerCase()==="mummy loan")syncMummyLoanParent(currentMonth);saveLocal();render();cloudSave()}
 function setFixedName(i,v){const d=state.months[currentMonth];const wasMummy=String(d.fixed[i].name||"").trim().toLowerCase()==="mummy loan";d.fixed[i].name=v;if(wasMummy||String(v||"").trim().toLowerCase()==="mummy loan")syncMummyLoanParent(currentMonth);saveLocal();render();cloudSave()}
