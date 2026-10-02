@@ -174,7 +174,39 @@ function renderBusiness(){const keys=Object.keys(state.business||{});document.ge
 function setBusinessIncome(k,v){state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
 function addBusinessUse(){document.getElementById("modalTitle").textContent="Add business use";document.getElementById("modalBody").innerHTML=`<label>Month${selectHTML("buMonth",months()[0],months())}</label><label>How used<input id="buHow"></label><label>Amount<input id="buAmount" type="number"></label><label>Remarks<input id="buRemarks"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessUse()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveBusinessUse(){state.businessUses=state.businessUses||[];state.businessUses.push({date:new Date().toISOString().slice(0,10),month:document.getElementById("buMonth").value,howUsed:document.getElementById("buHow").value,amount:num(document.getElementById("buAmount").value),remarks:document.getElementById("buRemarks").value});saveLocal();cloudSave();closeModal();renderBusiness()}
-function renderParents(){state.parents=state.parents||[];syncAllMummyLoans();const seen=new Set();const rows=state.parents.map((x,i)=>({x,i,o:Math.max(0,num(x.paidByMe)-num(x.received))})).filter(r=>{const key=String(r.x.month||"").trim().toLowerCase()+"|"+String(r.x.reason||"").trim().toLowerCase();if(seen.has(key))return false;seen.add(key);return true;}).sort((a,b)=>{const ak=monthLabelToKey(a.x.month),bk=monthLabelToKey(b.x.month);if(ak&&bk)return ak.localeCompare(bk);if(ak)return -1;if(bk)return 1;return String(a.x.month||"").localeCompare(String(b.x.month||""));});const total=rows.reduce((a,r)=>a+r.o,0);document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Paid by me</th><th>Received</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${rows.map(({x,i,o})=>`<tr><td>${esc(x.month)}</td><td class="money">${money(x.paidByMe)}</td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setParentReceived(${i},this.value)"></td><td class="money">${money(o)}</td><td><span class="pill ${o?"pending":"settled"}">${o?"Pending":"Settled"}</span></td></tr>`).join("")||`<tr><td colspan="5" class="empty">No pending receivables.</td></tr>`}</tbody></table></div>`}
+function renderParents(){
+  state.parents=state.parents||[];
+  syncAllMummyLoans();
+  const currentKey=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
+  const candidates=state.parents
+    .map((x,i)=>({x,i,o:Math.max(0,num(x.paidByMe)-num(x.received))}))
+    .filter(r=>{
+      const key=monthLabelToKey(r.x.month);
+      return !key || key<=currentKey;
+    });
+  const rows=candidates
+    .filter((r,idx,arr)=>{
+      const month=monthLabelToKey(r.x.month);
+      if(!month)return true;
+      const sameMonth=arr.filter(y=>monthLabelToKey(y.x.month)===month);
+      if(sameMonth.length<=1)return true;
+      // Keep the real receivable for the month; remove duplicate zero/settled rows.
+      if(r.o===0 && sameMonth.some(y=>y.o>0))return false;
+      return true;
+    })
+    .filter((r,idx,arr)=>{
+      const key=String(r.x.month||"").trim().toLowerCase()+"|"+String(r.x.reason||"").trim().toLowerCase();
+      return arr.findIndex(y=>String(y.x.month||"").trim().toLowerCase()+"|"+String(y.x.reason||"").trim().toLowerCase()===key)===idx;
+    })
+    .sort((a,b)=>{
+      const ak=monthLabelToKey(a.x.month),bk=monthLabelToKey(b.x.month);
+      if(ak&&bk)return ak.localeCompare(bk);
+      if(ak)return -1;if(bk)return 1;
+      return String(a.x.month||"").localeCompare(String(b.x.month||""));
+    });
+  const total=rows.reduce((a,r)=>a+r.o,0);
+  document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Paid by me</th><th>Received</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${rows.map(({x,i,o})=>`<tr><td>${esc(x.month)}</td><td class="money">${money(x.paidByMe)}</td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setParentReceived(${i},this.value)"></td><td class="money">${money(o)}</td><td><span class="pill ${o?"pending":"settled"}">${o?"Pending":"Settled"}</span></td></tr>`).join("")||`<tr><td colspan="5" class="empty">No pending receivables.</td></tr>`}</tbody></table></div>`
+}
 function setParentReceived(i,v){state.parents[i].received=num(v);saveLocal();renderParents();cloudSave()}
 function addParentRow(){document.getElementById("modalTitle").textContent="Add receivable";document.getElementById("modalBody").innerHTML=`<label>Month<input id="prMonth" value="${currentMonth}"></label><label>Amount paid by me<input id="prPaid" type="number"></label><label>Amount received<input id="prRec" type="number" value="0"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveParent()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveParent(){state.parents.push({month:document.getElementById("prMonth").value,person:"Parents",reason:"Other receivable",paidByMe:num(document.getElementById("prPaid").value),received:num(document.getElementById("prRec").value),remarks:"",mummyLoan:false});saveLocal();cloudSave();closeModal();renderParents()}
