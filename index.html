@@ -17,7 +17,7 @@
     <button class="tab active" data-view="dashboard">Dashboard</button>
     <button class="tab" data-view="month">Monthly</button>
     <button class="tab" data-view="business">Business</button>
-    <button class="tab" data-view="parents">Parents & Others</button>
+    <button class="tab" data-view="parents">Receivables</button>
     <button class="tab" data-view="yearly">Yearly</button>
   </nav>
 
@@ -37,16 +37,13 @@
 
     <section id="month" class="view">
       <div class="section-title"><div><span class="muted">MONTHLY FINANCE</span><h2 id="monthTitle"></h2></div><select id="monthSelect"></select></div>
-      <div class="panel">
-        <div class="panel-head"><h2>Income</h2></div>
-        <div class="form-grid">
-          <label>Your income<input type="number" id="yourIncome"></label>
-          <label>Husband income<input type="number" id="husbandIncome"></label>
-        </div>
-      </div>
-      <div class="panel"><div class="panel-head fixed-panel-head"><div><h2>Fixed expenses</h2><span class="muted">Paid = deducted</span></div><div class="fixed-panel-actions"><button class="add-icon" title="Add fixed expense" onclick="addFixedRow()">+</button><button id="fixedToggle" class="collapse-toggle" title="Expand/collapse fixed expenses" onclick="toggleFixedExpenses()">⌄</button></div></div><div id="fixedTable"></div></div>
-      <div class="panel"><div class="panel-head"><h2>Credit-card bill payments</h2><span class="muted">Yes / Partial / No</span></div><div id="cardTable"></div></div>
-      <div class="panel"><div class="panel-head"><h2>Monthly household expenses & planned savings</h2><span class="muted">Separate cash spending from savings goals</span></div><div id="monthlyTable"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Income</h2><span class="muted">Monthly income</span></div><button id="monthPanelToggle-income" class="collapse-toggle" onclick="toggleMonthPanel('income')">⌃</button></div><div id="monthPanelContent-income"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Fixed expenses</h2><span class="muted">Paid = deducted</span></div><div class="fixed-panel-actions"><button class="add-icon" title="Add fixed expense" onclick="addFixedRow()">+</button><button id="monthPanelToggle-fixed" class="collapse-toggle" onclick="toggleMonthPanel('fixed')">⌄</button></div></div><div id="monthPanelContent-fixed"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Credit-card bill payments</h2><span class="muted">Yes / Partial / No</span></div><button id="monthPanelToggle-cards" class="collapse-toggle" onclick="toggleMonthPanel('cards')">⌃</button></div><div id="monthPanelContent-cards"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Monthly household expenses</h2><span class="muted">Budget and actual household spending</span></div><button id="monthPanelToggle-household" class="collapse-toggle" onclick="toggleMonthPanel('household')">⌃</button></div><div id="monthPanelContent-household"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Planned savings</h2><span class="muted">Land savings, trip and emergency fund</span></div><button id="monthPanelToggle-savings" class="collapse-toggle" onclick="toggleMonthPanel('savings')">⌃</button></div><div id="monthPanelContent-savings"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Lending expenses</h2><span class="muted">Money given to others and expected back</span></div><button id="monthPanelToggle-receivable" class="collapse-toggle" onclick="toggleMonthPanel('receivable')">⌃</button></div><div id="monthPanelContent-receivable"></div></div>
+      <div class="panel month-panel"><div class="panel-head collapsible-head"><div><h2>Daily expenses</h2><span class="muted">Fast household spending entries</span></div><button id="monthPanelToggle-daily" class="collapse-toggle" onclick="toggleMonthPanel('daily')">⌃</button></div><div id="monthPanelContent-daily"></div></div>
     </section>
 
     <section id="business" class="view">
@@ -56,8 +53,8 @@
     </section>
 
     <section id="parents" class="view">
-      <div class="section-title"><div><span class="muted">RECEIVABLES</span><h2>Parents & other receivables</h2></div></div>
-      <div class="panel"><div class="panel-head"><h2>Mummy loan + other receivables</h2><button class="primary small" onclick="addParentRow()">+ Add</button></div><div id="parentsTable"></div></div>
+      <div class="section-title"><div><span class="muted">RECEIVABLES</span><h2>Receivables</h2></div><button class="primary small" onclick="openView('month');setTimeout(()=>{monthPanelOpen.receivable=true;renderMonth();},0)">+ Add lending</button></div>
+      <div class="panel"><div class="panel-head"><div><h2>Money owed to us</h2><span class="muted">All receivables come from Monthly → Lending expenses</span></div></div><div id="parentsTable"></div></div>
     </section>
 
     <section id="yearly" class="view">

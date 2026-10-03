@@ -5,6 +5,7 @@ const SB_URL=CFG.SUPABASE_URL||"";
 const SB_KEY=CFG.SUPABASE_ANON_KEY||"";
 const REDIRECT_URL=location.origin+location.pathname;
 let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", cloud=false, session=null, fixedExpensesOpen=false;
+let monthPanelOpen={income:true,fixed:false,cards:true,household:true,savings:true,receivable:true,daily:true};
 
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
@@ -37,7 +38,7 @@ function blankMonthTemplate(){
     d.plannedSavings=(d.plannedSavings||[]).map(x=>({...x,actual:0}));
     return d;
   }
-  return {income:{your:0,husband:0},fixed:[],cards:[],householdExpenses:[],plannedSavings:[]};
+  return {income:{your:0,husband:0},fixed:[],cards:[],householdExpenses:[],plannedSavings:[],receivableExpenses:[],dailyExpenses:[]};
 }
 function ensureMonth(label){
   if(!label)return;
@@ -68,11 +69,26 @@ function normalizeMonth(m){
   if(!names.includes("land savings") && !names.includes("land fund")) d.plannedSavings.unshift({name:"Land Savings",planned:50000,actual:0});
   if(!names.includes("trip fund") && !names.includes("trip savings")) d.plannedSavings.push({name:"Trip Fund",planned:10000,actual:0});
   if(!names.includes("emergency fund") && !names.includes("emergency savings")) d.plannedSavings.push({name:"Emergency Fund",planned:15000,actual:0});
+  if(!Array.isArray(d.receivableExpenses)) d.receivableExpenses=[];
+  if(!Array.isArray(d.dailyExpenses)) d.dailyExpenses=[];
+  // Mummy Loan is now a receivable, not a fixed expense. Migrate only amounts
+  // that were actually marked paid in the old Fixed Expenses section.
+  const mummyIndex=(d.fixed||[]).findIndex(x=>String(x.name||"").trim().toLowerCase()==="mummy loan");
+  if(mummyIndex>=0){
+    const old=d.fixed[mummyIndex];
+    if(old.paid==="Yes" && num(old.amount)>0 && !d.receivableExpenses.some(x=>String(x.lender||"").trim().toLowerCase()==="mummy" && num(x.amount)===num(old.amount))){
+      d.receivableExpenses.push({lender:"Mummy",amount:num(old.amount),received:0,remarks:"Mummy loan"});
+    }
+    d.fixed.splice(mummyIndex,1);
+  }
 }
 const QUICK_EXPENSE_CATEGORIES=["Groceries","Household","Meat / Fish","Dairy","Cleaning","Other"];
 function ensureDailyExpenses(m){const d=state.months?.[m];if(d&&!Array.isArray(d.dailyExpenses))d.dailyExpenses=[];return d?.dailyExpenses||[]}
 function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function findHouseholdCategory(d,category){const rules={"groceries":n=>/grocery|groceries/i.test(n),"household":n=>/household/i.test(n),"meat / fish":n=>/meat|fish|chicken|mutton/i.test(n),"dairy":n=>/dairy|milk/i.test(n),"cleaning":n=>/clean/i.test(n),"other":n=>/other/i.test(n)};const key=String(category).toLowerCase();const rule=rules[key];return (d.householdExpenses||[]).find(x=>rule?rule(String(x.name||"")):String(x.name||"").trim().toLowerCase()===key)}
+function ensureReceivableExpenses(m){const d=state.months?.[m];if(d&&!Array.isArray(d.receivableExpenses))d.receivableExpenses=[];return d?.receivableExpenses||[]}
+function receivableTotal(m){return ensureReceivableExpenses(m).reduce((a,x)=>a+Math.max(0,num(x.amount)-num(x.received)),0)}
+function receivableStatus(x){const a=num(x.amount),r=Math.min(a,Math.max(0,num(x.received)));return r>=a&&a>0?"Settled":r>0?"Partial":"Pending"}
 function renderQuickExpense(){const el=document.getElementById("quickExpense");if(el)el.innerHTML=""}
 function openQuickExpense(){
   // Dashboard shortcut skips the opening Yes/No question and goes straight to the fast entry screen.
@@ -118,8 +134,32 @@ function saveQuickExpense(){
 }
 function deleteDailyExpense(id){const d=state.months[currentMonth];const idx=ensureDailyExpenses(currentMonth).findIndex(x=>String(x.id)===String(id));if(idx<0)return;const item=d.dailyExpenses[idx];const row=findHouseholdCategory(d,item.category);if(row)row.actual=Math.max(0,num(row.actual)-num(item.amount));d.dailyExpenses.splice(idx,1);saveLocal();cloudSave();render()}
 function renderDailyExpenses(){const el=document.getElementById("dailyExpenseList");if(!el)return;const all=ensureDailyExpenses(currentMonth).slice().reverse();const filter=document.getElementById("dailyExpenseFilter")?.value||"All";const rows=filter==="All"?all:all.filter(x=>String(x.category||"")===filter);const total=rows.reduce((a,x)=>a+num(x.amount),0);const cats=[...new Set(all.map(x=>String(x.category||"")).filter(Boolean))];el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Fast entries are added to household actuals</span></div><b>${money(total)}</b></div><div class="daily-expense-filter"><label>Filter<select id="dailyExpenseFilter" onchange="renderDailyExpenses()"><option>All</option>${cats.map(x=>`<option ${x===filter?"selected":""}>${esc(x)}</option>`).join("")}</select></label></div>${rows.length?`<div class="daily-expense-list">${rows.map(x=>`<div class="daily-expense-row"><div><b>${esc(x.category)}</b><small>${esc(x.date)}${x.purpose?` · ${esc(x.purpose)}`:""}</small></div><strong>${money(x.amount)}</strong><button class="delete-icon" title="Delete expense" onclick="deleteDailyExpense('${esc(x.id)}')">×</button></div>`).join("")}</div>`:`<div class="empty">No daily expenses for this filter.</div>`}`}
-function normalizeState(){Object.keys(state.months||{}).forEach(normalizeMonth)}
-function calc(m){normalizeMonth(m);const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedDue=d.fixed.reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const availableFund=income-fixed-cards-householdActual;const monthlyPosition=income-fixedDue-cardsDue-householdBudget;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdActual}}
+function normalizeState(){
+  state.months=state.months||{};
+  Object.keys(state.months).forEach(normalizeMonth);
+  // One-time migration: move legacy Parents rows into the new month-level receivable source.
+  if(!state._receivablesMigrated){
+    const legacy=Array.isArray(state.parents)?state.parents:[];
+    state.legacyReceivables=Array.isArray(state.legacyReceivables)?state.legacyReceivables:[];
+    legacy.forEach(x=>{
+      const month=String(x.month||"").trim();
+      const lender=String(x.person||"Other").trim()||"Other";
+      const amount=num(x.paidByMe); const received=num(x.received);
+      if(amount<=0)return;
+      if(month && state.months[month]){
+        const d=state.months[month];
+        if(!d.receivableExpenses.some(r=>String(r.lender||"").trim().toLowerCase()===lender.toLowerCase() && num(r.amount)===amount)){
+          d.receivableExpenses.push({lender,amount,received,remarks:x.reason||""});
+        }
+      }else if(!state.legacyReceivables.some(r=>String(r.month||"")===month && String(r.lender||"").toLowerCase()===lender.toLowerCase() && num(r.amount)===amount)){
+        state.legacyReceivables.push({month:month||"Prior",lender,amount,received,remarks:x.reason||""});
+      }
+    });
+    state.parents=[];
+    state._receivablesMigrated=true;
+  }
+}
+function calc(m){normalizeMonth(m);const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedDue=d.fixed.reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const receivableGiven=ensureReceivableExpenses(m).reduce((a,x)=>a+num(x.amount),0); const receivablePending=receivableTotal(m); const availableFund=income-fixed-cards-householdActual-receivableGiven;const monthlyPosition=income-fixedDue-cardsDue-householdBudget-receivableGiven;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,receivableGiven,receivablePending,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdActual+receivableGiven}}
 function saveLocal(){localStorage.setItem(LS,JSON.stringify(state));setSaveState()}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LS));if(x&&x.months&&x.months["October 2026"])state=x}catch(e){}}
 function setSaveState(){const el=document.getElementById("saveState");if(el)el.textContent=cloud?"Synced to cloud":"Saved on this device";const b=document.getElementById("syncBtn");if(b)b.textContent=cloud?"Cloud synced":"Cloud login"}
@@ -150,13 +190,15 @@ function renderDashboard(){
     ["Fixed paid",money(c.fixed),`Due ${money(c.fixedDue)} · Pending ${money(c.fixedPending)}`],
     ["Cards paid",money(c.cards),`Due ${money(c.cardsDue)} · Pending ${money(c.cardsPending)}`],
     ["Monthly household expense",money(c.householdActual),`Remaining budget ${money(remainingBudget)}`],
-    ["Available funds",money(c.availableFund),"After fixed paid + cards paid + actual household expense"]
+    ["Lending expenses",money(c.receivableGiven),`Lent ${money(c.receivableGiven)} · Pending ${money(c.receivablePending)}`],
+    ["Available funds",money(c.availableFund),"After fixed paid + cards paid + actual household expense + lending expenses"]
   ].map(x=>`<div class="kpi"><div class="label">${x[0]}</div><div class="value">${x[1]}</div>${x[2]?`<div class="kpi-note">${x[2]}</div>`:""}</div>`).join("");
   document.getElementById("position").innerHTML=`<div class="position-summary">
     <div class="position-heading"><span>Cash-flow overview</span><b>${money(c.income)} income</b></div>
     <div class="rowline"><span>Fixed paid <small>(total due ${money(c.fixedDue)})</small></span><div class="bar"><i style="width:${Math.min(100,c.fixedDue?c.fixed/c.fixedDue*100:0)}%"></i></div><b>${money(c.fixed)} <small>pending ${money(c.fixedPending)}</small></b></div>
     <div class="rowline"><span>Credit cards <small>(total due ${money(c.cardsDue)})</small></span><div class="bar"><i style="width:${Math.min(100,c.cardsDue?c.cards/c.cardsDue*100:0)}%"></i></div><b>${money(c.cards)} <small>pending ${money(c.cardsPending)}</small></b></div>
     <div class="rowline"><span>Monthly household <small>(budget ${money(c.householdBudget)})</small></span><div class="bar"><i style="width:${Math.min(100,c.householdBudget?c.householdActual/c.householdBudget*100:0)}%"></i></div><b>${money(c.householdActual)} <small>actual spent</small></b></div>
+    <div class="rowline"><span>Lending expenses</span><div class="bar"><i style="width:${Math.min(100,c.income?c.receivableGiven/c.income*100:0)}%"></i></div><b>${money(c.receivableGiven)} <small>lent · pending ${money(c.receivablePending)}</small></b></div>
     <div class="available-fund"><span>Available funds</span><strong>${money(c.monthlyPosition)}</strong></div>
     <div class="savings-note">Planned savings: ${money(c.plannedSavings)} · Possible this month: ${money(c.savingsPossible)}</div>
     <div class="saving-after ${c.savingsCanBeAccommodated?"ok":"shortfall"}"><span>Saving after planned savings</span><strong>${money(c.availableAfterPlannedSavings)}</strong></div>
@@ -171,45 +213,37 @@ function renderMonth(){
   document.getElementById("monthTitle").textContent=currentMonth;
   document.getElementById("yourIncome").value=d.income.your;
   document.getElementById("husbandIncome").value=d.income.husband;
-  const ft=document.getElementById("fixedTable"); if(ft)ft.innerHTML=tableFixed(d); const ftBtn=document.getElementById("fixedToggle"); if(ftBtn)ftBtn.textContent=fixedExpensesOpen?"⌃":"⌄";
-  document.getElementById("cardTable").innerHTML=tableCards(d);
-  document.getElementById("monthlyTable").innerHTML=`<div class="monthly-subsection"><div class="subsection-head"><div><h3>Monthly household expenses</h3><span class="muted">Enter actual amount spent</span></div><b>Budget ${money(c.householdBudget)} · Actual ${money(c.householdActual)}</b></div>${tableHousehold(d,c)}</div><div class="monthly-subsection"><div class="subsection-head"><div><h3>Planned savings</h3><span class="muted">Land savings, trip and emergency fund</span></div><b>Planned ${money(c.plannedSavings)} · Actual ${money(c.actualSavings)}</b></div>${tableSavings(d,c)}</div><div class="monthly-subsection daily-expense-subsection"><div id="dailyExpenseList"></div></div>`;
+  const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
+  set("monthIncomeContent",`<div class="form-grid"><label>Your income<input type="number" id="yourIncome"></label><label>Husband income<input type="number" id="husbandIncome"></label></div>`);
+  document.getElementById("yourIncome").value=d.income.your; document.getElementById("husbandIncome").value=d.income.husband;
+  set("fixedTable",tableFixed(d));
+  set("cardTable",tableCards(d));
+  set("householdTable",tableHousehold(d,c));
+  set("savingsTable",tableSavings(d,c));
+  set("receivableTable",tableReceivables(d));
+  set("dailyExpenseList",`<div id="dailyExpenseInner"></div>`);
   renderDailyExpenses();
+  Object.keys(monthPanelOpen).forEach(k=>{const content=document.getElementById("monthPanelContent-"+k),btn=document.getElementById("monthPanelToggle-"+k);if(content)content.hidden=!monthPanelOpen[k];if(btn)btn.textContent=monthPanelOpen[k]?"⌃":"⌄"});
 }
-function toggleFixedExpenses(){fixedExpensesOpen=!fixedExpensesOpen;renderMonth()}
+function toggleMonthPanel(key){monthPanelOpen[key]=!monthPanelOpen[key];renderMonth()}
+function toggleFixedExpenses(){toggleMonthPanel("fixed")}
 function tableFixed(d){const due=d.fixed.reduce((a,x)=>a+num(x.amount),0),paid=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);if(!fixedExpensesOpen)return `<div class="fixed-collapsed-summary"><span>${d.fixed.length} fixed expenses</span><b>${money(paid)} paid · ${money(Math.max(0,due-paid))} pending</b></div>`;return `<div class="table-wrap"><table class="finance-table fixed-table"><thead><tr><th>Expense</th><th>Amount</th><th>Paid</th><th></th></tr></thead><tbody>${d.fixed.map((x,i)=>`<tr class="${x.paid==="Yes"?"paid-row":""}"><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setFixedName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setFixedAmount(${i},this.value)"></td><td><select onchange="setFixed(${i},this.value)"><option ${x.paid==="No"?"selected":""}>No</option><option ${x.paid==="Yes"?"selected":""}>Yes</option></select></td><td><button class="delete-icon" title="Delete expense" onclick="deleteFixedRow(${i})">×</button></td></tr>`).join("")}</tbody></table></div>`}
 function tableCards(d){return `<div class="table-wrap"><table class="finance-table cards-table"><thead><tr><th>Card</th><th>Bill</th><th>Status</th><th>Paid</th><th>Pending</th><th>Due</th><th><button class="add-icon" title="Add card" onclick="addCardRow()">+</button></th></tr></thead><tbody>${d.cards.map((x,i)=>{const paid=x.status==="Partial"?num(x.paidAmount):x.status==="Yes"?num(x.amount):0;const pending=Math.max(0,num(x.amount)-paid);return `<tr class="${x.status==="Yes"?"paid-row":""}"><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setCardName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setCardAmount(${i},this.value)"></td><td><select onchange="setCardStatus(${i},this.value)"><option ${x.status==="No"?"selected":""}>No</option><option ${x.status==="Partial"?"selected":""}>Partial</option><option ${x.status==="Yes"?"selected":""}>Yes</option></select></td><td class="money">${money(paid)}</td><td class="money">${money(pending)}</td><td>${x.dueDate||"—"}</td><td><button class="delete-icon" title="Delete card" onclick="deleteCardRow(${i})">×</button></td></tr>`}).join("")}</tbody></table></div>`}
+function tableReceivables(d){const rows=ensureReceivableExpenses(currentMonth);return `<div class="table-wrap"><table class="finance-table receivable-month-table"><thead><tr><th>Debtor name</th><th>Amount</th><th>Received</th><th>Pending</th><th>Status</th><th><button class="add-icon" title="Add receivable" onclick="addReceivableRow()">+</button></th></tr></thead><tbody>${rows.map((x,i)=>{const pending=Math.max(0,num(x.amount)-num(x.received));return `<tr><td><input class="cell-input name-input" value="${esc(x.lender||"")}" placeholder="Mummy / Person" onchange="setReceivableLender(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setReceivableAmount(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setReceivableReceived(${i},this.value)"></td><td class="money">${money(pending)}</td><td><span class="pill ${pending?"pending":"settled"}">${receivableStatus(x)}</span></td><td><button class="delete-icon" title="Delete receivable" onclick="deleteReceivableRow(${i})">×</button></td></tr>`}).join("")||`<tr><td colspan="6" class="empty">No receivable expenses this month.</td></tr>`}</tbody></table></div>`}
+function setReceivableLender(i,v){ensureReceivableExpenses(currentMonth)[i].lender=v.trim();saveLocal();render();cloudSave()}
+function setReceivableAmount(i,v){ensureReceivableExpenses(currentMonth)[i].amount=num(v);saveLocal();render();cloudSave()}
+function setReceivableReceived(i,v){const x=ensureReceivableExpenses(currentMonth)[i];x.received=Math.min(num(x.amount),Math.max(0,num(v)));saveLocal();render();cloudSave()}
+function addReceivableRow(){ensureReceivableExpenses(currentMonth).push({lender:"",amount:0,received:0,remarks:""});saveLocal();render();cloudSave()}
+function deleteReceivableRow(i){ensureReceivableExpenses(currentMonth).splice(i,1);saveLocal();render();cloudSave()}
+
 function tableHousehold(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table household-table"><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add household expense" onclick="addHouseholdRow()">+</button></th></tr></thead><tbody>${d.householdExpenses.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setHouseholdName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setHouseholdBudget(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setHouseholdActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete household expense" onclick="deleteHouseholdRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.householdBudget)}</th><th class="money">${money(c.householdActual)}</th><th class="money">${money(c.householdBudget-c.householdActual)}</th><th></th></tr></tfoot></table></div>`}
 function tableSavings(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table savings-table"><thead><tr><th>Saving goal</th><th>Planned</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add planned saving" onclick="addSavingsRow()">+</button></th></tr></thead><tbody>${d.plannedSavings.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setSavingsName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setSavingsPlanned(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setSavingsActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete planned saving" onclick="deleteSavingsRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.plannedSavings)}</th><th class="money">${money(c.actualSavings)}</th><th class="money">${money(c.plannedSavings-c.actualSavings)}</th><th></th></tr></tfoot></table></div>`}
 
-function syncMummyLoanParent(month){
-  state.parents=state.parents||[];
-  const d=state.months[month];
-  if(!d) return;
-  const isMummyRow=x=>x.month===month && (x.mummyLoan===true || (String(x.person||"").trim().toLowerCase()==="mummy" && String(x.reason||"").trim().toLowerCase().includes("loan")));
-  const loan=(d.fixed||[]).find(x=>String(x.name||"").trim().toLowerCase()==="mummy loan");
-
-  // Mummy Loan should appear in Parents ONLY when the Monthly tab says Yes.
-  // If it is No, or the expense was renamed/deleted, remove any stale linked row.
-  if(!loan || loan.paid!=="Yes"){
-    state.parents=state.parents.filter(x=>!isMummyRow(x));
-    return;
-  }
-
-  let row=state.parents.find(isMummyRow);
-  if(!row){
-    row={month,person:"Mummy",reason:"Mummy loan",paidByMe:0,received:0,remarks:"",mummyLoan:true};
-    state.parents.push(row);
-  }
-  row.mummyLoan=true;
-  row.person="Mummy";
-  row.reason="Mummy loan";
-  row.paidByMe=num(loan.amount);
-}
-function setFixed(i,v){const d=state.months[currentMonth];const x=d.fixed[i];x.paid=v;if(String(x.name||"").trim().toLowerCase()==="mummy loan")syncMummyLoanParent(currentMonth);saveLocal();render();cloudSave()}
-function setFixedName(i,v){const d=state.months[currentMonth];const wasMummy=String(d.fixed[i].name||"").trim().toLowerCase()==="mummy loan";d.fixed[i].name=v;if(wasMummy||String(v||"").trim().toLowerCase()==="mummy loan")syncMummyLoanParent(currentMonth);saveLocal();render();cloudSave()}
-function setFixedAmount(i,v){const d=state.months[currentMonth];d.fixed[i].amount=num(v);if(String(d.fixed[i].name||"").trim().toLowerCase()==="mummy loan")syncMummyLoanParent(currentMonth);saveLocal();render();cloudSave()}
-function deleteFixedRow(i){if(!confirm("Delete this fixed expense?"))return;const d=state.months[currentMonth];const wasMummy=String(d.fixed[i]?.name||"").trim().toLowerCase()==="mummy loan";d.fixed.splice(i,1);if(wasMummy){const row=(state.parents||[]).find(x=>x.month===currentMonth&&x.mummyLoan===true);if(row)row.paidByMe=0}saveLocal();render();cloudSave()}
+function syncMummyLoanParent(month){return}
+function setFixed(i,v){const d=state.months[currentMonth];const x=d.fixed[i];x.paid=v;saveLocal();render();cloudSave()}
+function setFixedName(i,v){const d=state.months[currentMonth];d.fixed[i].name=v;saveLocal();render();cloudSave()}
+function setFixedAmount(i,v){const d=state.months[currentMonth];d.fixed[i].amount=num(v);saveLocal();render();cloudSave()}
+function deleteFixedRow(i){if(!confirm("Delete this fixed expense?"))return;const d=state.months[currentMonth];d.fixed.splice(i,1);saveLocal();render();cloudSave()}
 function addFixedRow(){const d=state.months[currentMonth];d.fixed.push({name:"New expense",amount:0,paid:"No",remarks:""});saveLocal();render();cloudSave()}
 function setCardName(i,v){state.months[currentMonth].cards[i].name=v;saveLocal();render();cloudSave()}
 function setCardAmount(i,v){const x=state.months[currentMonth].cards[i];x.amount=num(v);if(x.status==="Yes")x.paidAmount=x.amount;if(x.status==="Partial")x.paidAmount=Math.min(num(x.paidAmount),x.amount);saveLocal();render();cloudSave()}
@@ -235,46 +269,16 @@ function setBusinessIncome(k,v){state.business[k].income=num(v);saveLocal();rend
 function addBusinessUse(){document.getElementById("modalTitle").textContent="Add business use";document.getElementById("modalBody").innerHTML=`<label>Month${selectHTML("buMonth",months()[0],months())}</label><label>How used<input id="buHow"></label><label>Amount<input id="buAmount" type="number"></label><label>Remarks<input id="buRemarks"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessUse()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
 function saveBusinessUse(){state.businessUses=state.businessUses||[];state.businessUses.push({date:new Date().toISOString().slice(0,10),month:document.getElementById("buMonth").value,howUsed:document.getElementById("buHow").value,amount:num(document.getElementById("buAmount").value),remarks:document.getElementById("buRemarks").value});saveLocal();cloudSave();closeModal();renderBusiness()}
 function renderParents(){
-  state.parents=state.parents||[];
-  syncAllMummyLoans();
-  const currentKey=`${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,"0")}`;
-  const candidates=state.parents
-    .map((x,i)=>({x,i,o:Math.max(0,num(x.paidByMe)-num(x.received))}))
-    .filter(r=>{
-      const key=monthLabelToKey(r.x.month);
-      // Do not show ordinary/future receivable rows. A future month is shown
-      // only when that month's Monthly tab explicitly has Mummy Loan = Yes.
-      if(key && key>currentKey) return r.x.mummyLoan===true;
-      return true;
-    });
-  const rows=candidates
-    .filter((r,idx,arr)=>{
-      const month=monthLabelToKey(r.x.month);
-      if(!month)return true;
-      const sameMonth=arr.filter(y=>monthLabelToKey(y.x.month)===month);
-      if(sameMonth.length<=1)return true;
-      // Keep the real receivable for the month; remove duplicate zero/settled rows.
-      if(r.o===0 && sameMonth.some(y=>y.o>0))return false;
-      return true;
-    })
-    .filter((r,idx,arr)=>{
-      const key=String(r.x.month||"").trim().toLowerCase()+"|"+String(r.x.person||"").trim().toLowerCase()+"|"+String(r.x.reason||"").trim().toLowerCase();
-      return arr.findIndex(y=>String(y.x.month||"").trim().toLowerCase()+"|"+String(y.x.person||"").trim().toLowerCase()+"|"+String(y.x.reason||"").trim().toLowerCase()===key)===idx;
-    })
-    .sort((a,b)=>{
-      const ak=monthLabelToKey(a.x.month),bk=monthLabelToKey(b.x.month);
-      if(ak&&bk)return ak.localeCompare(bk);
-      if(ak)return -1;if(bk)return 1;
-      return String(a.x.month||"").localeCompare(String(b.x.month||""));
-    });
-  const total=rows.reduce((a,r)=>a+r.o,0);
-  document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Person</th><th>Purpose</th><th>Paid by me</th><th>Received</th><th>Outstanding</th><th>Status</th></tr></thead><tbody>${rows.map(({x,i,o})=>`<tr><td>${esc(x.month)}</td><td>${esc(x.person||"Parents")}</td><td>${esc(x.reason||"Other receivable")}</td><td class="money">${money(x.paidByMe)}</td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setParentReceived(${i},this.value)"></td><td class="money">${money(o)}</td><td><span class="pill ${o?"pending":"settled"}">${o?"Pending":"Settled"}</span></td></tr>`).join("")||`<tr><td colspan="7" class="empty">No pending receivables.</td></tr>`}</tbody></table></div>`
+  const all=[]; months().forEach(m=>ensureReceivableExpenses(m).forEach((x,i)=>all.push({month:m,x,i})));
+  (state.legacyReceivables||[]).forEach((x,i)=>all.push({month:x.month||"Prior",x,i,legacy:true}));
+  const rows=all.map(r=>({ ...r, pending:Math.max(0,num(r.x.amount)-num(r.x.received)) })).sort((a,b)=>{const ak=monthLabelToKey(a.month),bk=monthLabelToKey(b.month);if(ak&&bk)return ak.localeCompare(bk);if(ak)return -1;if(bk)return 1;return String(a.month).localeCompare(String(b.month))});
+  const total=rows.reduce((a,r)=>a+r.pending,0);
+  document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Debtor name</th><th>Amount</th><th>Received</th><th>Pending</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.month)}</td><td>${esc(r.x.lender||"")}</td><td class="money">${money(r.x.amount)}</td><td><input class="cell-input amount-input" type="number" value="${num(r.x.received)}" onchange="setReceivableReceivedByMonth('${esc(r.month)}',${r.i},this.value)"></td><td class="money">${money(r.pending)}</td><td><span class="pill ${r.pending?"pending":"settled"}">${receivableStatus(r.x)}</span></td></tr>`).join("")||`<tr><td colspan="6" class="empty">No receivables.</td></tr>`}</tbody></table></div>`;
 }
-function setParentReceived(i,v){state.parents[i].received=num(v);saveLocal();renderParents();cloudSave()}
-function addParentRow(){document.getElementById("modalTitle").textContent="Add receivable";document.getElementById("modalBody").innerHTML=`<label>Month<input id="prMonth" value="${currentMonth}"></label><label>Person<input id="prPerson" placeholder="e.g. Mummy, Ravi, Friend"></label><label>Purpose<input id="prReason" placeholder="e.g. Money lent"></label><label>Amount paid by me<input id="prPaid" type="number"></label><label>Amount received<input id="prRec" type="number" value="0"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveParent()">Add</button></div>`;document.getElementById("modal").classList.remove("hidden")}
-function saveParent(){state.parents.push({month:document.getElementById("prMonth").value,person:document.getElementById("prPerson").value.trim()||"Other",reason:document.getElementById("prReason").value.trim()||"Other receivable",paidByMe:num(document.getElementById("prPaid").value),received:num(document.getElementById("prRec").value),remarks:"",mummyLoan:false});saveLocal();cloudSave();closeModal();renderParents()}
-function syncAllMummyLoans(){months().forEach(m=>syncMummyLoanParent(m))}
-function renderYearly(){const year=document.getElementById("yearSelect").value;const ms=months().filter(m=>m.endsWith(year));const rows=ms.map(m=>{const c=calc(m),b=state.business[m],bo=(state.parents||[]).filter(x=>x.month===m).reduce((a,x)=>a+Math.max(0,num(x.paidByMe)-num(x.received)),0);return `<tr><td>${m}</td><td class="money">${money(c.income)}</td><td class="money">${money(c.fixedDue)}</td><td class="money">${money(c.fixed)}</td><td class="money">${money(c.cardsDue)}</td><td class="money">${money(c.cards)}</td><td class="money">${money(c.householdBudget)}</td><td class="money">${money(c.householdActual)}</td><td class="money">${money(c.plannedSavings)}</td><td class="money">${money(c.monthlyPosition)}</td><td class="money">${money(b?.income||0)}</td><td class="money">${money(bo)}</td></tr>`}).join("");document.getElementById("yearlyTable").innerHTML=`<div class="yearly-note">Annual view — <b>Due/Budget</b> shows what was planned; <b>Paid/Actual</b> shows what was actually paid or spent.</div><div class="table-wrap yearly-wrap"><table class="yearly-table"><thead><tr><th>Month</th><th>Income</th><th>Fixed due</th><th>Fixed paid</th><th>Card due</th><th>Card paid</th><th>Household budget</th><th>Household actual</th><th>Planned savings</th><th>Position available</th><th>Business income</th><th>Parents owed</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+function setReceivableReceivedByMonth(month,i,v){const list=state.months?.[month]?.receivableExpenses;const x=list?list[i]:(state.legacyReceivables||[])[i];if(!x)return;x.received=Math.min(num(x.amount),Math.max(0,num(v)));saveLocal();render();cloudSave()}
+function addParentRow(){addReceivableRow()}
+
+function renderYearly(){const year=document.getElementById("yearSelect").value;const ms=months().filter(m=>m.endsWith(year));const rows=ms.map(m=>{const c=calc(m),b=state.business[m];return `<tr><td>${m}</td><td class="money">${money(c.income)}</td><td class="money">${money(c.fixedDue)}</td><td class="money">${money(c.fixed)}</td><td class="money">${money(c.cardsDue)}</td><td class="money">${money(c.cards)}</td><td class="money">${money(c.householdBudget)}</td><td class="money">${money(c.householdActual)}</td><td class="money">${money(c.plannedSavings)}</td><td class="money">${money(c.monthlyPosition)}</td><td class="money">${money(b?.income||0)}</td><td class="money">${money(c.receivablePending)}</td></tr>`}).join("");document.getElementById("yearlyTable").innerHTML=`<div class="yearly-note">Annual view — <b>Due/Budget</b> shows what was planned; <b>Paid/Actual</b> shows what was actually paid or spent.</div><div class="table-wrap yearly-wrap"><table class="yearly-table"><thead><tr><th>Month</th><th>Income</th><th>Fixed due</th><th>Fixed paid</th><th>Card due</th><th>Card paid</th><th>Household budget</th><th>Household actual</th><th>Planned savings</th><th>Position available</th><th>Business income</th><th>Receivables</th></tr></thead><tbody>${rows}</tbody></table></div>`}
 function selectHTML(id,value,items){return `<select id="${id}">${items.map(x=>`<option ${x===value?"selected":""}>${esc(x)}</option>`).join("")}</select>`}
 
 async function sb(path,options={}){const headers={"apikey":SB_KEY,"Content-Type":"application/json",...(options.headers||{})};if(session?.access_token)headers.Authorization=`Bearer ${session.access_token}`;const r=await fetch(SB_URL+path,{...options,headers});let data=null;try{data=await r.json()}catch(e){}if(!r.ok)throw new Error(data?.msg||data?.message||data?.error_description||data?.error||`Supabase error ${r.status}`);return data}
@@ -283,7 +287,7 @@ function loadSession(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY))
 async function refreshSession(){if(!session?.refresh_token)return false;try{const d=await sb("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:session.refresh_token})});saveSession(d);return true}catch(e){localStorage.removeItem(SESSION_KEY);session=null;return false}}
 async function ensureSession(){if(!session)return false;const exp=(session.expires_at||0)*1000;if(exp&&Date.now()>exp-60000)return await refreshSession();return true}
 async function getUser(){if(!await ensureSession())return null;try{return await sb("/auth/v1/user",{method:"GET"})}catch(e){return null}}
-async function pullCloud(){const user=await getUser();if(!user)return false;const rows=await sb(`/rest/v1/finance_profiles?select=data&id=eq.${encodeURIComponent(user.id)}`,{method:"GET",headers:{Prefer:"return=representation"}});if(rows?.[0]?.data?.months){state=rows[0].data;syncAllMummyLoans();return true}return false}
+async function pullCloud(){const user=await getUser();if(!user)return false;const rows=await sb(`/rest/v1/finance_profiles?select=data&id=eq.${encodeURIComponent(user.id)}`,{method:"GET",headers:{Prefer:"return=representation"}});if(rows?.[0]?.data?.months){state=rows[0].data;return true}return false}
 async function pushCloud(){const user=await getUser();if(!user)return false;await sb("/rest/v1/finance_profiles",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({id:user.id,data:state,updated_at:new Date().toISOString()})});return true}
 async function cloudSave(){saveLocal();if(!session)return;try{if(await pushCloud()){cloud=true;setSaveState()}}catch(e){console.error("Cloud save failed",e);setSaveState()}}
 async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render();if(document.getElementById("modal")?.classList.contains("hidden"))openQuickExpense()}
@@ -296,15 +300,14 @@ function signOutCloud(){localStorage.removeItem(SESSION_KEY);session=null;cloud=
 
 document.addEventListener("change",e=>{if(e.target?.id!=="dashMonth"&&e.target?.id!=="monthSelect")return;const label=monthKeyToLabel(e.target.value);if(!label)return;ensureMonth(label);currentMonth=label;saveLocal();render();cloudSave()});
 document.getElementById("yearSelect").addEventListener("change",renderYearly);
-document.getElementById("yourIncome").addEventListener("change",e=>{state.months[currentMonth].income.your=num(e.target.value);saveLocal();renderDashboard();cloudSave()});
-document.getElementById("husbandIncome").addEventListener("change",e=>{state.months[currentMonth].income.husband=num(e.target.value);saveLocal();renderDashboard();cloudSave()});
+document.addEventListener("change",e=>{if(e.target?.id==="yourIncome"){state.months[currentMonth].income.your=num(e.target.value);saveLocal();renderDashboard();cloudSave()} if(e.target?.id==="husbandIncome"){state.months[currentMonth].income.husband=num(e.target.value);saveLocal();renderDashboard();cloudSave()}});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
 document.getElementById("syncBtn").addEventListener("click",openAuth);
 document.getElementById("resetBtn").addEventListener("click",()=>{if(confirm("Reset this browser to the original Excel-imported data? This does not delete cloud data.")){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA);currentMonth="October 2026";render()}});
 loadLocal();
 normalizeState();
 Object.keys(state.months||{}).forEach(ensureDailyExpenses);
-syncAllMummyLoans();
+
 if(!state?.months?.["October 2026"]){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA)}
 render();
 openQuickExpense();
