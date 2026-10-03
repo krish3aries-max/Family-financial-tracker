@@ -4,7 +4,7 @@ const CFG=window.FAMILY_FINANCE_CONFIG||{};
 const SB_URL=CFG.SUPABASE_URL||"";
 const SB_KEY=CFG.SUPABASE_ANON_KEY||"";
 const REDIRECT_URL=location.origin+location.pathname;
-let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", cloud=false, session=null, fixedExpensesOpen=false;
+let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", cloud=false, session=null;
 let monthPanelOpen={income:true,fixed:false,cards:true,household:true,savings:true,receivable:true,daily:true};
 
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
@@ -217,21 +217,18 @@ function renderMonth(){
   const d=state.months[currentMonth]; const c=calc(currentMonth);
   document.getElementById("monthTitle").textContent=currentMonth;
   const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
-  set("monthIncomeContent",`<div class="form-grid"><label>Your income<input type="number" id="yourIncome"></label><label>Husband income<input type="number" id="husbandIncome"></label></div>`);
-  document.getElementById("yourIncome").value=d.income.your;
-  document.getElementById("husbandIncome").value=d.income.husband;
-  set("fixedTable",tableFixed(d));
-  set("cardTable",tableCards(d));
-  set("householdTable",tableHousehold(d,c));
-  set("savingsTable",tableSavings(d,c));
-  set("receivableTable",tableReceivables(d));
-  set("dailyExpenseList",`<div id="dailyExpenseInner"></div>`);
+  set("monthPanelContent-income",`<div class="form-grid"><label>Your income<input type="number" id="yourIncome" value="${num(d.income.your)}"></label><label>Husband income<input type="number" id="husbandIncome" value="${num(d.income.husband)}"></label></div>`);
+  set("monthPanelContent-fixed",tableFixed(d));
+  set("monthPanelContent-cards",tableCards(d));
+  set("monthPanelContent-household",tableHousehold(d,c));
+  set("monthPanelContent-savings",tableSavings(d,c));
+  set("monthPanelContent-receivable",tableReceivables(d));
+  set("monthPanelContent-daily",`<div id="dailyExpenseList"></div>`);
   renderDailyExpenses();
   Object.keys(monthPanelOpen).forEach(k=>{const content=document.getElementById("monthPanelContent-"+k),btn=document.getElementById("monthPanelToggle-"+k);if(content)content.hidden=!monthPanelOpen[k];if(btn){btn.textContent=monthPanelOpen[k]?"⌃":"⌄";btn.setAttribute("aria-expanded",String(!!monthPanelOpen[k]));}});
 }
 function toggleMonthPanel(key){monthPanelOpen[key]=!monthPanelOpen[key];renderMonth()}
-function toggleFixedExpenses(){toggleMonthPanel("fixed")}
-function tableFixed(d){const due=d.fixed.reduce((a,x)=>a+num(x.amount),0),paid=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);if(!fixedExpensesOpen)return `<div class="fixed-collapsed-summary"><span>${d.fixed.length} fixed expenses</span><b>${money(paid)} paid · ${money(Math.max(0,due-paid))} pending</b></div>`;return `<div class="table-wrap"><table class="finance-table fixed-table"><thead><tr><th>Expense</th><th>Amount</th><th>Paid</th><th></th></tr></thead><tbody>${d.fixed.map((x,i)=>`<tr class="${x.paid==="Yes"?"paid-row":""}"><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setFixedName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setFixedAmount(${i},this.value)"></td><td><select onchange="setFixed(${i},this.value)"><option ${x.paid==="No"?"selected":""}>No</option><option ${x.paid==="Yes"?"selected":""}>Yes</option></select></td><td><button class="delete-icon" title="Delete expense" onclick="deleteFixedRow(${i})">×</button></td></tr>`).join("")}</tbody></table></div>`}
+function tableFixed(d){const due=d.fixed.reduce((a,x)=>a+num(x.amount),0),paid=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);if(!monthPanelOpen.fixed)return `<div class="fixed-collapsed-summary"><span>${d.fixed.length} fixed expenses</span><b>${money(paid)} paid · ${money(Math.max(0,due-paid))} pending</b></div>`;return `<div class="table-wrap"><table class="finance-table fixed-table"><thead><tr><th>Expense</th><th>Amount</th><th>Paid</th><th></th></tr></thead><tbody>${d.fixed.map((x,i)=>`<tr class="${x.paid==="Yes"?"paid-row":""}"><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setFixedName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setFixedAmount(${i},this.value)"></td><td><select onchange="setFixed(${i},this.value)"><option ${x.paid==="No"?"selected":""}>No</option><option ${x.paid==="Yes"?"selected":""}>Yes</option></select></td><td><button class="delete-icon" title="Delete expense" onclick="deleteFixedRow(${i})">×</button></td></tr>`).join("")}</tbody></table></div>`}
 function tableCards(d){return `<div class="table-wrap"><table class="finance-table cards-table"><thead><tr><th>Card</th><th>Bill</th><th>Status</th><th>Paid</th><th>Pending</th><th>Due</th><th><button class="add-icon" title="Add card" onclick="addCardRow()">+</button></th></tr></thead><tbody>${d.cards.map((x,i)=>{const paid=x.status==="Partial"?num(x.paidAmount):x.status==="Yes"?num(x.amount):0;const pending=Math.max(0,num(x.amount)-paid);return `<tr class="${x.status==="Yes"?"paid-row":""}"><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setCardName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setCardAmount(${i},this.value)"></td><td><select onchange="setCardStatus(${i},this.value)"><option ${x.status==="No"?"selected":""}>No</option><option ${x.status==="Partial"?"selected":""}>Partial</option><option ${x.status==="Yes"?"selected":""}>Yes</option></select></td><td class="money">${money(paid)}</td><td class="money">${money(pending)}</td><td>${x.dueDate||"—"}</td><td><button class="delete-icon" title="Delete card" onclick="deleteCardRow(${i})">×</button></td></tr>`}).join("")}</tbody></table></div>`}
 function tableReceivables(d){const rows=ensureReceivableExpenses(currentMonth);return `<div class="table-wrap"><table class="finance-table receivable-month-table"><thead><tr><th>Debtor name</th><th>Amount</th><th>Received</th><th>Pending</th><th>Status</th><th><button class="add-icon" title="Add receivable" onclick="addReceivableRow()">+</button></th></tr></thead><tbody>${rows.map((x,i)=>{const pending=Math.max(0,num(x.amount)-num(x.received));return `<tr><td><input class="cell-input name-input" value="${esc(x.lender||"")}" placeholder="Mummy / Person" onchange="setReceivableLender(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setReceivableAmount(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.received)}" onchange="setReceivableReceived(${i},this.value)"></td><td class="money">${money(pending)}</td><td><span class="pill ${pending?"pending":"settled"}">${receivableStatus(x)}</span></td><td><button class="delete-icon" title="Delete receivable" onclick="deleteReceivableRow(${i})">×</button></td></tr>`}).join("")||`<tr><td colspan="6" class="empty">No receivable expenses this month.</td></tr>`}</tbody></table></div>`}
 function setReceivableLender(i,v){ensureReceivableExpenses(currentMonth)[i].lender=v.trim();saveLocal();render();cloudSave()}
