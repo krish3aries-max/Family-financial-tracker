@@ -142,3 +142,20 @@ body{font-size:14px}
 .quick-entry{width:100%;min-width:0;box-sizing:border-box}
 .modal-card{overflow:hidden}
 @media(max-width:760px){.quick-date{width:100%;max-width:100%;padding:9px 10px;font-size:16px}}
+
+/* Daily expense purpose + filter */
+.quick-purpose-label{font-size:12px;font-weight:700;color:var(--muted)}
+.quick-purpose-label span{font-weight:500}
+.quick-purpose{width:100%;box-sizing:border-box}
+.daily-expense-filter{display:flex;justify-content:flex-end;margin:4px 0 8px}
+.daily-expense-filter label{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:700;color:var(--muted)}
+.daily-expense-filter select{margin:0;min-width:145px;padding:7px 9px;font-size:12px}
+
+/* Compact collapsible fixed expenses */
+.fixed-panel-head{align-items:center}
+.fixed-panel-actions{display:flex;align-items:center;gap:7px}
+.collapse-toggle{width:32px;height:32px;border:1px solid var(--line);background:#f5f7f5;border-radius:9px;color:var(--ink);font-size:18px;font-weight:700;cursor:pointer;line-height:1}
+.fixed-collapsed-summary{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.fixed-collapsed-summary b{color:var(--ink);font-size:12px}
+.parents-table th:nth-child(1){width:15%}.parents-table th:nth-child(2){width:15%}.parents-table th:nth-child(3){width:22%}.parents-table th:nth-child(4){width:15%}.parents-table th:nth-child(5){width:12%}.parents-table th:nth-child(6){width:12%}.parents-table th:nth-child(7){width:9%}
+@media(max-width:760px){.fixed-collapsed-summary{font-size:11px}.fixed-collapsed-summary b{font-size:11px}.daily-expense-filter{justify-content:flex-start}.daily-expense-filter select{min-width:130px}.parents-table{min-width:760px}}

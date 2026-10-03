@@ -17,7 +17,7 @@
     <button class="tab active" data-view="dashboard">Dashboard</button>
     <button class="tab" data-view="month">Monthly</button>
     <button class="tab" data-view="business">Business</button>
-    <button class="tab" data-view="parents">Parents</button>
+    <button class="tab" data-view="parents">Parents & Others</button>
     <button class="tab" data-view="yearly">Yearly</button>
   </nav>
 
@@ -44,7 +44,7 @@
           <label>Husband income<input type="number" id="husbandIncome"></label>
         </div>
       </div>
-      <div class="panel"><div class="panel-head"><h2>Fixed expenses</h2><span class="muted">Paid = deducted</span></div><div id="fixedTable"></div></div>
+      <div class="panel"><div class="panel-head fixed-panel-head"><div><h2>Fixed expenses</h2><span class="muted">Paid = deducted</span></div><div class="fixed-panel-actions"><button class="add-icon" title="Add fixed expense" onclick="addFixedRow()">+</button><button id="fixedToggle" class="collapse-toggle" title="Expand/collapse fixed expenses" onclick="toggleFixedExpenses()">⌄</button></div></div><div id="fixedTable"></div></div>
       <div class="panel"><div class="panel-head"><h2>Credit-card bill payments</h2><span class="muted">Yes / Partial / No</span></div><div id="cardTable"></div></div>
       <div class="panel"><div class="panel-head"><h2>Monthly household expenses & planned savings</h2><span class="muted">Separate cash spending from savings goals</span></div><div id="monthlyTable"></div></div>
     </section>
@@ -56,7 +56,7 @@
     </section>
 
     <section id="parents" class="view">
-      <div class="section-title"><div><span class="muted">RECEIVABLES</span><h2>Parents owe me</h2></div></div>
+      <div class="section-title"><div><span class="muted">RECEIVABLES</span><h2>Parents & other receivables</h2></div></div>
       <div class="panel"><div class="panel-head"><h2>Mummy loan + other receivables</h2><button class="primary small" onclick="addParentRow()">+ Add</button></div><div id="parentsTable"></div></div>
     </section>
 
