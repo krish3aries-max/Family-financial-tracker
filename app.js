@@ -79,13 +79,19 @@ function openQuickExpense(){
   document.getElementById("modalBody").innerHTML=`<div class="expense-question"><div class="expense-question-title">Do you have an expense to enter?</div><div class="expense-question-sub">${esc(currentMonth)} · today</div><div class="expense-question-actions"><button class="small expense-no" onclick="closeModal()">No</button><button class="primary expense-yes" onclick="showQuickExpenseEntry()">Yes</button></div></div>`;
   document.getElementById("modal").classList.remove("hidden");
 }
-function showQuickExpenseEntry(){
-  const d=state.months[currentMonth]||blankMonthTemplate();
+function monthLabelForISO(iso){
+  const m=String(iso||"").match(/^(\d{4})-(\d{2})-/);
+  return m?monthKeyToLabel(`${m[1]}-${m[2]}`):currentMonth;
+}
+function showQuickExpenseEntry(dateValue=todayISO(), amountValue=""){
+  const expenseMonth=monthLabelForISO(dateValue);
+  ensureMonth(expenseMonth);
+  const d=state.months[expenseMonth]||blankMonthTemplate();
   const categories=(d.householdExpenses||[]).map(x=>String(x.name||"").trim()).filter(Boolean);
   const unique=[...new Set(categories)];
   if(!unique.length)unique.push("Other");
   document.getElementById("modalTitle").textContent="Add expense";
-  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" autofocus></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">Today · ${esc(currentMonth)} · saved instantly</div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
   setTimeout(()=>document.getElementById("quickAmount")?.focus(),50);
   document.getElementById("quickAmount")?.addEventListener("keydown",e=>{if(e.key==="Enter")saveQuickExpense()});
 }
@@ -95,7 +101,20 @@ function askForMoreExpenses(){
 }
 
 function selectQuickCategory(btn){document.querySelectorAll(".quick-category").forEach(x=>x.classList.remove("selected"));btn.classList.add("selected")}
-function saveQuickExpense(){const amount=num(document.getElementById("quickAmount")?.value);const selected=document.querySelector(".quick-category.selected")?.dataset.category||"Groceries";if(amount<=0){document.getElementById("quickAmount")?.focus();return}const d=state.months[currentMonth];ensureDailyExpenses(currentMonth).push({id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date:todayISO(),amount,category:selected});const row=findHouseholdCategory(d,selected);if(row)row.actual=num(row.actual)+amount;else d.householdExpenses.push({name:selected,planned:0,actual:amount});saveLocal();cloudSave();render();askForMoreExpenses()}
+function saveQuickExpense(){
+  const amount=num(document.getElementById("quickAmount")?.value);
+  const date=document.getElementById("quickExpenseDate")?.value||todayISO();
+  const selected=document.querySelector(".quick-category.selected")?.dataset.category||"Other";
+  if(amount<=0){document.getElementById("quickAmount")?.focus();return}
+  const expenseMonth=monthLabelForISO(date);
+  ensureMonth(expenseMonth);
+  const d=state.months[expenseMonth];
+  ensureDailyExpenses(expenseMonth).push({id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date,amount,category:selected});
+  const row=findHouseholdCategory(d,selected);
+  if(row)row.actual=num(row.actual)+amount;else d.householdExpenses.push({name:selected,planned:0,actual:amount});
+  currentMonth=expenseMonth;
+  saveLocal();cloudSave();render();askForMoreExpenses()
+}
 function deleteDailyExpense(id){const d=state.months[currentMonth];const idx=ensureDailyExpenses(currentMonth).findIndex(x=>String(x.id)===String(id));if(idx<0)return;const item=d.dailyExpenses[idx];const row=findHouseholdCategory(d,item.category);if(row)row.actual=Math.max(0,num(row.actual)-num(item.amount));d.dailyExpenses.splice(idx,1);saveLocal();cloudSave();render()}
 function renderDailyExpenses(){const el=document.getElementById("dailyExpenseList");if(!el)return;const rows=ensureDailyExpenses(currentMonth).slice().reverse();const total=rows.reduce((a,x)=>a+num(x.amount),0);el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Fast entries are added to household actuals</span></div><b>${money(total)}</b></div>${rows.length?`<div class="daily-expense-list">${rows.map(x=>`<div class="daily-expense-row"><div><b>${esc(x.category)}</b><small>${esc(x.date)}</small></div><strong>${money(x.amount)}</strong><button class="delete-icon" title="Delete expense" onclick="deleteDailyExpense('${esc(x.id)}')">×</button></div>`).join("")}</div>`:`<div class="empty">No daily expenses yet.</div>`}`}
 function normalizeState(){Object.keys(state.months||{}).forEach(normalizeMonth)}
