@@ -73,15 +73,19 @@ const QUICK_EXPENSE_CATEGORIES=["Groceries","Household","Meat / Fish","Dairy","C
 function ensureDailyExpenses(m){const d=state.months?.[m];if(d&&!Array.isArray(d.dailyExpenses))d.dailyExpenses=[];return d?.dailyExpenses||[]}
 function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
 function findHouseholdCategory(d,category){const rules={"groceries":n=>/grocery|groceries/i.test(n),"household":n=>/household/i.test(n),"meat / fish":n=>/meat|fish|chicken|mutton/i.test(n),"dairy":n=>/dairy|milk/i.test(n),"cleaning":n=>/clean/i.test(n),"other":n=>/other/i.test(n)};const key=String(category).toLowerCase();const rule=rules[key];return (d.householdExpenses||[]).find(x=>rule?rule(String(x.name||"")):String(x.name||"").trim().toLowerCase()===key)}
-function renderQuickExpense(){const el=document.getElementById("quickExpense");if(!el)return;const total=ensureDailyExpenses(currentMonth).reduce((a,x)=>a+num(x.amount),0);el.innerHTML=`<div class="quick-expense-bar"><div><span class="muted">DAILY SPENDING</span><b>${money(total)} this month</b></div><button class="primary quick-expense-btn" onclick="openQuickExpense()">+ Expense</button></div>`}
+function renderQuickExpense(){const el=document.getElementById("quickExpense");if(el)el.innerHTML=""}
 function openQuickExpense(){
   document.getElementById("modalTitle").textContent="Daily expense";
   document.getElementById("modalBody").innerHTML=`<div class="expense-question"><div class="expense-question-title">Do you have an expense to enter?</div><div class="expense-question-sub">${esc(currentMonth)} · today</div><div class="expense-question-actions"><button class="small expense-no" onclick="closeModal()">No</button><button class="primary expense-yes" onclick="showQuickExpenseEntry()">Yes</button></div></div>`;
   document.getElementById("modal").classList.remove("hidden");
 }
 function showQuickExpenseEntry(){
+  const d=state.months[currentMonth]||blankMonthTemplate();
+  const categories=(d.householdExpenses||[]).map(x=>String(x.name||"").trim()).filter(Boolean);
+  const unique=[...new Set(categories)];
+  if(!unique.length)unique.push("Other");
   document.getElementById("modalTitle").textContent="Add expense";
-  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" autofocus></label><div class="quick-category-label">Category</div><div class="quick-categories">${QUICK_EXPENSE_CATEGORIES.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">Today · ${esc(currentMonth)} · saved instantly</div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" autofocus></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">Today · ${esc(currentMonth)} · saved instantly</div></div>`;
   setTimeout(()=>document.getElementById("quickAmount")?.focus(),50);
   document.getElementById("quickAmount")?.addEventListener("keydown",e=>{if(e.key==="Enter")saveQuickExpense()});
 }
@@ -261,7 +265,7 @@ async function getUser(){if(!await ensureSession())return null;try{return await 
 async function pullCloud(){const user=await getUser();if(!user)return false;const rows=await sb(`/rest/v1/finance_profiles?select=data&id=eq.${encodeURIComponent(user.id)}`,{method:"GET",headers:{Prefer:"return=representation"}});if(rows?.[0]?.data?.months){state=rows[0].data;syncAllMummyLoans();return true}return false}
 async function pushCloud(){const user=await getUser();if(!user)return false;await sb("/rest/v1/finance_profiles",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({id:user.id,data:state,updated_at:new Date().toISOString()})});return true}
 async function cloudSave(){saveLocal();if(!session)return;try{if(await pushCloud()){cloud=true;setSaveState()}}catch(e){console.error("Cloud save failed",e);setSaveState()}}
-async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render()}
+async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render();if(document.getElementById("modal")?.classList.contains("hidden"))openQuickExpense()}
 function openAuth(){document.getElementById("authError").textContent="";document.getElementById("authModal").classList.remove("hidden");setTimeout(()=>document.getElementById("authEmail").focus(),50)}
 function closeAuth(){document.getElementById("authModal").classList.add("hidden")}
 function authValues(){const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){document.getElementById("authError").textContent="Enter your email and password.";return null}if(password.length<6){document.getElementById("authError").textContent="Password must be at least 6 characters.";return null}return {email,password}}
@@ -282,4 +286,5 @@ Object.keys(state.months||{}).forEach(ensureDailyExpenses);
 syncAllMummyLoans();
 if(!state?.months?.["October 2026"]){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA)}
 render();
+openQuickExpense();
 initCloud();
