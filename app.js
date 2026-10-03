@@ -75,9 +75,9 @@ function todayISO(){const d=new Date();return `${d.getFullYear()}-${String(d.get
 function findHouseholdCategory(d,category){const rules={"groceries":n=>/grocery|groceries/i.test(n),"household":n=>/household/i.test(n),"meat / fish":n=>/meat|fish|chicken|mutton/i.test(n),"dairy":n=>/dairy|milk/i.test(n),"cleaning":n=>/clean/i.test(n),"other":n=>/other/i.test(n)};const key=String(category).toLowerCase();const rule=rules[key];return (d.householdExpenses||[]).find(x=>rule?rule(String(x.name||"")):String(x.name||"").trim().toLowerCase()===key)}
 function renderQuickExpense(){const el=document.getElementById("quickExpense");if(el)el.innerHTML=""}
 function openQuickExpense(){
-  document.getElementById("modalTitle").textContent="Daily expense";
-  document.getElementById("modalBody").innerHTML=`<div class="expense-question"><div class="expense-question-title">Do you have an expense to enter?</div><div class="expense-question-sub">${esc(currentMonth)} · today</div><div class="expense-question-actions"><button class="small expense-no" onclick="closeModal()">No</button><button class="primary expense-yes" onclick="showQuickExpenseEntry()">Yes</button></div></div>`;
+  // Dashboard shortcut skips the opening Yes/No question and goes straight to the fast entry screen.
   document.getElementById("modal").classList.remove("hidden");
+  showQuickExpenseEntry(todayISO());
 }
 function monthLabelForISO(iso){
   const m=String(iso||"").match(/^(\d{4})-(\d{2})-/);
