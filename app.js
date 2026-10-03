@@ -95,6 +95,11 @@ function openQuickExpense(){
   document.getElementById("modal").classList.remove("hidden");
   showQuickExpenseEntry(todayISO());
 }
+function openStartupExpensePrompt(){
+  document.getElementById("modal").classList.remove("hidden");
+  document.getElementById("modalTitle").textContent="Daily expenses";
+  document.getElementById("modalBody").innerHTML=`<div class="expense-question"><div class="expense-question-title">Do you have any expenses to enter?</div><div class="expense-question-sub">Add today's expenses in a few seconds.</div><div class="expense-question-actions"><button class="small expense-no" onclick="closeModal()">No</button><button class="primary expense-yes" onclick="showQuickExpenseEntry()">Yes</button></div></div>`;
+}
 function monthLabelForISO(iso){
   const m=String(iso||"").match(/^(\d{4})-(\d{2})-/);
   return m?monthKeyToLabel(`${m[1]}-${m[2]}`):currentMonth;
@@ -211,11 +216,10 @@ function renderMonth(){
   normalizeState();
   const d=state.months[currentMonth]; const c=calc(currentMonth);
   document.getElementById("monthTitle").textContent=currentMonth;
-  document.getElementById("yourIncome").value=d.income.your;
-  document.getElementById("husbandIncome").value=d.income.husband;
   const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html};
   set("monthIncomeContent",`<div class="form-grid"><label>Your income<input type="number" id="yourIncome"></label><label>Husband income<input type="number" id="husbandIncome"></label></div>`);
-  document.getElementById("yourIncome").value=d.income.your; document.getElementById("husbandIncome").value=d.income.husband;
+  document.getElementById("yourIncome").value=d.income.your;
+  document.getElementById("husbandIncome").value=d.income.husband;
   set("fixedTable",tableFixed(d));
   set("cardTable",tableCards(d));
   set("householdTable",tableHousehold(d,c));
@@ -223,7 +227,7 @@ function renderMonth(){
   set("receivableTable",tableReceivables(d));
   set("dailyExpenseList",`<div id="dailyExpenseInner"></div>`);
   renderDailyExpenses();
-  Object.keys(monthPanelOpen).forEach(k=>{const content=document.getElementById("monthPanelContent-"+k),btn=document.getElementById("monthPanelToggle-"+k);if(content)content.hidden=!monthPanelOpen[k];if(btn)btn.textContent=monthPanelOpen[k]?"⌃":"⌄"});
+  Object.keys(monthPanelOpen).forEach(k=>{const content=document.getElementById("monthPanelContent-"+k),btn=document.getElementById("monthPanelToggle-"+k);if(content)content.hidden=!monthPanelOpen[k];if(btn){btn.textContent=monthPanelOpen[k]?"⌃":"⌄";btn.setAttribute("aria-expanded",String(!!monthPanelOpen[k]));}});
 }
 function toggleMonthPanel(key){monthPanelOpen[key]=!monthPanelOpen[key];renderMonth()}
 function toggleFixedExpenses(){toggleMonthPanel("fixed")}
@@ -290,7 +294,7 @@ async function getUser(){if(!await ensureSession())return null;try{return await 
 async function pullCloud(){const user=await getUser();if(!user)return false;const rows=await sb(`/rest/v1/finance_profiles?select=data&id=eq.${encodeURIComponent(user.id)}`,{method:"GET",headers:{Prefer:"return=representation"}});if(rows?.[0]?.data?.months){state=rows[0].data;return true}return false}
 async function pushCloud(){const user=await getUser();if(!user)return false;await sb("/rest/v1/finance_profiles",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({id:user.id,data:state,updated_at:new Date().toISOString()})});return true}
 async function cloudSave(){saveLocal();if(!session)return;try{if(await pushCloud()){cloud=true;setSaveState()}}catch(e){console.error("Cloud save failed",e);setSaveState()}}
-async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render();if(document.getElementById("modal")?.classList.contains("hidden"))openQuickExpense()}
+async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render();if(document.getElementById("modal")?.classList.contains("hidden"))openStartupExpensePrompt()}
 function openAuth(){document.getElementById("authError").textContent="";document.getElementById("authModal").classList.remove("hidden");setTimeout(()=>document.getElementById("authEmail").focus(),50)}
 function closeAuth(){document.getElementById("authModal").classList.add("hidden")}
 function authValues(){const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){document.getElementById("authError").textContent="Enter your email and password.";return null}if(password.length<6){document.getElementById("authError").textContent="Password must be at least 6 characters.";return null}return {email,password}}
@@ -310,5 +314,5 @@ Object.keys(state.months||{}).forEach(ensureDailyExpenses);
 
 if(!state?.months?.["October 2026"]){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA)}
 render();
-openQuickExpense();
+openStartupExpensePrompt();
 initCloud();
