@@ -136,3 +136,9 @@ body{font-size:14px}
 .quick-date{width:100%;margin-top:5px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;font-size:14px}
 .quick-date:focus{outline:2px solid rgba(0,0,0,.08);outline-offset:1px}
 @media(max-width:760px){.dashboard-expense-action{margin:5px 0 8px}.dashboard-expense-btn{width:auto;min-height:40px;font-size:13px}.quick-date{font-size:16px}}
+/* Quick expense date field: keep the native iPhone date control neatly inside the popup */
+.quick-date-label{width:100%;min-width:0;box-sizing:border-box}
+.quick-date{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;inline-size:100%;appearance:auto;-webkit-appearance:auto;overflow:hidden}
+.quick-entry{width:100%;min-width:0;box-sizing:border-box}
+.modal-card{overflow:hidden}
+@media(max-width:760px){.quick-date{width:100%;max-width:100%;padding:9px 10px;font-size:16px}}
