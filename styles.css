@@ -163,3 +163,23 @@ body{font-size:14px}
 /* Monthly section dropdowns */
 .collapsible-head{align-items:center}.collapsible-head>div:first-child{min-width:0}.month-panel [hidden]{display:none!important}.month-panel .collapse-toggle{flex:0 0 32px}.receivable-month-table th:nth-child(1){width:25%}.receivable-month-table th:nth-child(2){width:17%}.receivable-month-table th:nth-child(3){width:17%}.receivable-month-table th:nth-child(4){width:17%}.receivable-month-table th:nth-child(5){width:15%}.receivable-month-table th:nth-child(6){width:9%}.receivable-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:9px}.receivable-total strong{display:block;font-size:22px;margin-top:2px}.receivable-month-table .pill{font-size:10px}.month-panel .table-wrap{overflow-x:auto}
 @media(max-width:760px){.collapsible-head{gap:8px}.collapsible-head h2{font-size:14px}.collapsible-head .muted{font-size:9px}.receivable-month-table{min-width:620px}.receivable-total{padding:10px}.receivable-total strong{font-size:19px}}
+
+
+/* Final mobile interaction corrections */
+.expense-question-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;width:100%}
+.expense-question-actions button{width:100%;min-height:58px;border-radius:14px;font-size:17px;font-weight:800;padding:14px 18px}
+.expense-question-title{font-size:17px;font-weight:800;margin-top:4px}.expense-question-sub{font-size:14px;line-height:1.4;margin-top:6px;color:var(--muted)}
+.month-panel .fixed-panel-actions{display:flex;align-items:center;gap:8px}
+.month-panel .collapse-toggle,.month-panel .add-icon{width:40px;height:40px;min-width:40px;border-radius:11px;font-size:20px;display:grid;place-items:center}
+.receivable-mobile-list{display:none}
+@media(max-width:760px){
+  .modal{padding:14px}.modal-card{width:100%;max-width:440px;padding:20px;border-radius:20px}.modal-head h3{font-size:20px}.modal-head button{width:42px;height:42px;border-radius:12px}
+  .expense-question-actions{gap:10px;margin-top:20px}.expense-question-actions button{min-height:60px;font-size:18px}
+  .receivable-desktop-table{display:none}.receivable-mobile-list{display:flex;flex-direction:column;gap:9px}
+  .receivable-mobile-card{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fff;min-width:0;overflow:hidden}
+  .receivable-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .receivable-card-top>div{min-width:0}.receivable-card-top small,.receivable-card-grid small{display:block;color:var(--muted);font-size:10px;font-weight:700;margin-bottom:3px}.receivable-card-top b{font-size:14px;overflow-wrap:anywhere}
+  .receivable-card-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;padding-top:10px}.receivable-card-grid>div,.receivable-card-grid label{min-width:0}.receivable-card-grid strong{font-size:13px;white-space:nowrap}.receivable-card-grid input{width:100%;box-sizing:border-box;margin:0;padding:8px 6px;font-size:13px}
+  #parents .section-title{align-items:center}#parents .section-title .primary{padding:10px 12px;font-size:12px;white-space:nowrap}
+  .receivable-total>div{min-width:0}.receivable-total>div{flex-wrap:wrap}.receivable-total strong{font-size:20px}
+}
