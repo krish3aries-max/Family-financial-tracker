@@ -363,11 +363,61 @@ function setSavingsActual(i,v){normalizeMonth(currentMonth);state.months[current
 function addSavingsRow(){normalizeMonth(currentMonth);state.months[currentMonth].plannedSavings.push({name:"New saving goal",planned:0,actual:0});saveLocal();render();cloudSave()}
 function deleteSavingsRow(i){if(!confirm("Delete this planned saving?"))return;normalizeMonth(currentMonth);state.months[currentMonth].plannedSavings.splice(i,1);saveLocal();render();cloudSave()}
 function closeModal(){document.getElementById("modal").classList.add("hidden")}
-function renderBusiness(){const keys=Object.keys(state.business||{});document.getElementById("businessTable").innerHTML=`<table><thead><tr><th>Month</th><th>Income</th><th>Used</th><th>Amount left</th></tr></thead><tbody>${keys.map(k=>{let used=(state.businessUses||[]).filter(x=>x.month===k).reduce((a,x)=>a+num(x.amount),0),inc=num(state.business[k].income);return `<tr><td>${esc(k)}</td><td><input type="number" value="${inc}" onchange="setBusinessIncome('${esc(k)}',this.value)"></td><td class="money">${money(used)}</td><td class="money">${money(inc-used)}</td></tr>`}).join("")}</tbody></table>`;document.getElementById("businessUses").innerHTML=(state.businessUses||[]).filter(x=>x.amount||x.howUsed).map(x=>`<div class="notice"><b>${esc(x.month)}</b> · ${esc(x.howUsed||"Business use")} — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div>`).join("")||`<div class="empty">No business usage recorded.</div>`}
-function setBusinessIncome(k,v){state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
+function businessMonths(){
+  const maxKey=monthLabelToKey(currentMonth)||monthLabelToKey("October 2026");
+  return Object.keys(state.months||{}).filter(m=>{const k=monthLabelToKey(m);return k&&k<=maxKey}).sort((a,b)=>monthLabelToKey(a).localeCompare(monthLabelToKey(b)));
+}
+function businessHouseholdCategories(month){
+  ensureMonth(month);
+  const cats=(state.months[month]?.householdExpenses||[]).map(x=>String(x.name||"").trim()).filter(Boolean);
+  return [...new Set(cats)];
+}
+function renderBusiness(){
+  const month=currentMonth;
+  ensureMonth(month);
+  state.business=state.business||{};
+  const income=num(state.business[month]?.income);
+  const uses=(state.businessUses||[]).filter(x=>x.month===month&&(x.amount||x.howUsed));
+  const used=uses.reduce((a,x)=>a+num(x.amount),0);
+  const left=income-used;
+  const businessMonthKey=monthLabelToKey(month);
+  document.getElementById("businessTable").innerHTML=`<div class="business-overview-head"><div><span class="muted">Selected month</span><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(businessMonthKey||todayISO().slice(0,7))}" value="${esc(businessMonthKey)}" title="Select business month"></div></div><div class="business-kpis"><div class="business-kpi"><span>Total earnings</span><b>${money(income)}</b><input class="business-income-input" type="number" inputmode="decimal" value="${income}" onchange="setBusinessIncome('${esc(month)}',this.value)" aria-label="Total earnings"></div><div class="business-kpi"><span>Used</span><b>${money(used)}</b></div><div class="business-kpi"><span>Left</span><b>${money(left)}</b></div></div>`;
+  document.getElementById("businessUses").innerHTML=uses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
+  const bm=document.getElementById("businessMonth");
+  if(bm)bm.onchange=()=>{const label=monthKeyToLabel(bm.value);if(!label)return;ensureMonth(label);currentMonth=label;saveLocal();render();cloudSave()};
+}
+function setBusinessIncome(k,v){state.business=state.business||{};state.business[k]=state.business[k]||{income:0};state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
 function toggleBusinessHousehold(){const yes=document.getElementById("buHousehold")?.value==="Yes";const wrap=document.getElementById("buHouseholdCategoryWrap");if(wrap)wrap.hidden=!yes}
-function addBusinessUse(){const ms=months();const m=ms.includes(currentMonth)?currentMonth:(ms[0]||"October 2026");const cats=[...new Set((state.months[m]?.householdExpenses||[]).map(x=>String(x.name||"").trim()).filter(Boolean))];if(!cats.length)cats.push("Other");document.getElementById("modalTitle").textContent="Add business use";document.getElementById("modalBody").innerHTML=`<div class="business-use-form"><label>Month${selectHTML("buMonth",m,ms)}</label><label>How used<input id="buHow" placeholder="e.g. office purchase"></label><label>Amount<input id="buAmount" type="number" inputmode="decimal" min="0" step="1"></label><label>Is this usage for monthly household expenses?<select id="buHousehold" onchange="toggleBusinessHousehold()"><option>No</option><option>Yes</option></select></label><label id="buHouseholdCategoryWrap" hidden>Household expense category<select id="buHouseholdCategory">${cats.map((x,i)=>`<option ${i===0?"selected":""}>${esc(x)}</option>`).join("")}</select></label><label>Remarks<input id="buRemarks"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessUse()">Add</button></div></div>`;document.getElementById("modal").classList.remove("hidden")}
-function saveBusinessUse(){const month=document.getElementById("buMonth").value;ensureMonth(month);const amount=num(document.getElementById("buAmount").value);if(amount<=0){document.getElementById("buAmount")?.focus();return}const howUsed=(document.getElementById("buHow")?.value||"").trim()||"Business use";const remarks=(document.getElementById("buRemarks")?.value||"").trim();const householdUse=document.getElementById("buHousehold")?.value==="Yes";const householdCategory=document.getElementById("buHouseholdCategory")?.value||"";const id=`bu-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;state.businessUses=state.businessUses||[];state.businessUses.push({id,date:todayISO(),month,howUsed,amount,remarks,householdUse,householdCategory});if(householdUse){const d=state.months[month];const row=findHouseholdCategory(d,householdCategory);if(row)row.actual=num(row.actual)+amount;else d.householdExpenses.push({name:householdCategory,planned:0,actual:amount});ensureDailyExpenses(month).push({id:`${id}-daily`,date:todayISO(),amount,category:householdCategory,purpose:`${howUsed}${remarks?` · ${remarks}`:""} · Added from business`,paymentMode:"Not set",paidBy:"Not set",source:"Business",businessUseId:id});}saveLocal();cloudSave();closeModal();render()}
+function businessMonthPickerValue(month){const key=monthLabelToKey(month);return key||todayISO().slice(0,7)}
+function addBusinessUse(editId=""){
+  const existing=editId?(state.businessUses||[]).find(x=>String(x.id)===String(editId)):null;
+  const m=existing?.month||currentMonth;
+  ensureMonth(m);
+  const cats=businessHouseholdCategories(m); if(!cats.length)cats.push("Other");
+  document.getElementById("modalTitle").textContent=existing?"Edit business use":"Add business use";
+  document.getElementById("modalBody").innerHTML=`<div class="business-use-form"><label>Month<input id="buMonth" class="month-picker" type="month" min="2020-01" max="${esc(monthLabelToKey(currentMonth)||todayISO().slice(0,7))}" value="${esc(businessMonthPickerValue(m))}"></label><label>How used<input id="buHow" placeholder="e.g. office purchase" value="${esc(existing?.howUsed||"")}"></label><label>Amount<input id="buAmount" type="number" inputmode="decimal" min="0" step="1" value="${existing?esc(existing.amount):""}"></label><label>Is this usage for monthly household expenses?<select id="buHousehold" onchange="toggleBusinessHousehold()"><option value="No" ${!existing?.householdUse?"selected":""}>No</option><option value="Yes" ${existing?.householdUse?"selected":""}>Yes</option></select></label><label id="buHouseholdCategoryWrap" ${existing?.householdUse?"":"hidden"}>Household expense category<select id="buHouseholdCategory">${cats.map((x,i)=>`<option ${x===(existing?.householdCategory||cats[0])?"selected":""}>${esc(x)}</option>`).join("")}</select></label><label>Remarks<input id="buRemarks" value="${esc(existing?.remarks||"")}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessUse('${esc(editId)}')">${existing?"Save":"Add"}</button></div></div>`;
+  document.getElementById("modal").classList.remove("hidden");
+}
+function removeBusinessUseEffects(x){
+  if(!x||!x.householdUse)return;
+  const d=state.months?.[x.month];
+  if(d){const row=findHouseholdCategory(d,x.householdCategory);if(row)row.actual=Math.max(0,num(row.actual)-num(x.amount));const daily=(d.dailyExpenses||[]).findIndex(e=>String(e.businessUseId||"")===String(x.id));if(daily>=0)d.dailyExpenses.splice(daily,1);}
+}
+function applyBusinessUseEffects(x){
+  if(!x||!x.householdUse)return;
+  ensureMonth(x.month);const d=state.months[x.month];const row=findHouseholdCategory(d,x.householdCategory);if(row)row.actual=num(row.actual)+num(x.amount);else d.householdExpenses.push({name:x.householdCategory,planned:0,actual:num(x.amount)});
+  ensureDailyExpenses(x.month).push({id:`${x.id}-daily`,date:x.date||todayISO(),amount:num(x.amount),category:x.householdCategory,purpose:`${x.howUsed||"Business use"}${x.remarks?` · ${x.remarks}`:""} · Added from business`,paymentMode:"Not set",paidBy:"Not set",source:"Business",businessUseId:x.id});
+}
+function saveBusinessUse(editId=""){
+  const monthKey=document.getElementById("buMonth")?.value||monthLabelToKey(currentMonth);const month=monthKeyToLabel(monthKey);ensureMonth(month);
+  const amount=num(document.getElementById("buAmount")?.value);if(amount<=0){document.getElementById("buAmount")?.focus();return}
+  const howUsed=(document.getElementById("buHow")?.value||"").trim()||"Business use";const remarks=(document.getElementById("buRemarks")?.value||"").trim();const householdUse=document.getElementById("buHousehold")?.value==="Yes";const householdCategory=document.getElementById("buHouseholdCategory")?.value||"";
+  state.businessUses=state.businessUses||[];
+  if(editId){const x=state.businessUses.find(v=>String(v.id)===String(editId));if(!x)return;removeBusinessUseEffects(x);x.month=month;x.howUsed=howUsed;x.amount=amount;x.remarks=remarks;x.householdUse=householdUse;x.householdCategory=householdCategory;x.date=x.date||todayISO();applyBusinessUseEffects(x)}else{const id=`bu-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;const x={id,date:todayISO(),month,howUsed,amount,remarks,householdUse,householdCategory};state.businessUses.push(x);applyBusinessUseEffects(x)}
+  saveLocal();cloudSave();closeModal();render();
+}
+function editBusinessUse(id){addBusinessUse(id)}
+function deleteBusinessUse(id){const idx=(state.businessUses||[]).findIndex(x=>String(x.id)===String(id));if(idx<0)return;const x=state.businessUses[idx];if(!confirm(`Delete business use of ${money(x.amount)}?`))return;removeBusinessUseEffects(x);state.businessUses.splice(idx,1);saveLocal();cloudSave();render()}
 function getMummyReceivableRows(){
   const receivedMap=state.mummyLoanReceived||{};
   const rows=[];
