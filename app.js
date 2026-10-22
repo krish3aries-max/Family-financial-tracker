@@ -6,6 +6,7 @@ const SB_KEY=CFG.SUPABASE_ANON_KEY||"";
 const REDIRECT_URL=location.origin+location.pathname;
 let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", cloud=false, session=null;
 let monthPanelOpen={income:false,fixed:false,cards:false,household:false,savings:false,receivable:false,daily:false};
+let businessSelectedMonth="October 2026";
 
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
@@ -111,7 +112,7 @@ function showQuickExpenseEntry(dateValue=todayISO(), amountValue=""){
   const unique=[...new Set(categories)];
   if(!unique.length)unique.push("Other");
   document.getElementById("modalTitle").textContent="Add expense";
-  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><label class="quick-purpose-label">Purpose <span>(optional)</span><input id="quickPurpose" class="quick-purpose" type="text" maxlength="80" placeholder="e.g. weekly grocery shopping"></label><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><label class="quick-purpose-label">Purpose <span>(optional)</span><input id="quickPurpose" class="quick-purpose" type="text" maxlength="80" placeholder="e.g. weekly grocery shopping"></label><label>Was this amount used from business funds?<select id="quickBusinessUse"><option value="No" selected>No</option><option value="Yes">Yes</option></select></label><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
   setTimeout(()=>document.getElementById("quickAmount")?.focus(),50);
   document.getElementById("quickAmount")?.addEventListener("keydown",e=>{if(e.key==="Enter")saveQuickExpense()});
 }
@@ -130,9 +131,17 @@ function saveQuickExpense(){
   ensureMonth(expenseMonth);
   const d=state.months[expenseMonth];
   const purpose=(document.getElementById("quickPurpose")?.value||"").trim();
-  ensureDailyExpenses(expenseMonth).push({id:`${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date,amount,category:selected,purpose,paymentMode:"Not set",paidBy:"Not set"});
+  const dailyId=`${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+  const fromBusiness=document.getElementById("quickBusinessUse")?.value==="Yes";
   const row=findHouseholdCategory(d,selected);
   if(row)row.actual=num(row.actual)+amount;else d.householdExpenses.push({name:selected,planned:0,actual:amount});
+  let businessUseId="";
+  if(fromBusiness){
+    state.businessUses=state.businessUses||[];
+    businessUseId=`bu-${dailyId}`;
+    state.businessUses.push({id:businessUseId,date,month:expenseMonth,howUsed:purpose||selected,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:selected,linkedDailyExpenseId:dailyId});
+  }
+  ensureDailyExpenses(expenseMonth).push({id:dailyId,date,amount,category:selected,purpose,paymentMode:"Not set",paidBy:"Not set",...(businessUseId?{businessUseId,source:"Business"}:{})});
   currentMonth=expenseMonth;
   saveLocal();cloudSave();render();askForMoreExpenses()
 }
@@ -373,19 +382,25 @@ function businessHouseholdCategories(month){
   return [...new Set(cats)];
 }
 function renderBusiness(){
-  const month=currentMonth;
-  ensureMonth(month);
-  state.business=state.business||{};
-  const income=num(state.business[month]?.income);
-  const uses=(state.businessUses||[]).filter(x=>x.month===month&&(x.amount||x.howUsed));
-  const used=uses.reduce((a,x)=>a+num(x.amount),0);
-  const left=income-used;
-  const businessMonthKey=monthLabelToKey(month);
-  document.getElementById("businessTable").innerHTML=`<div class="business-overview-head"><div><span class="muted">Selected month</span><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(businessMonthKey||todayISO().slice(0,7))}" value="${esc(businessMonthKey)}" title="Select business month"></div></div><div class="business-kpis"><div class="business-kpi"><span>Total earnings</span><b>${money(income)}</b><input class="business-income-input" type="number" inputmode="decimal" value="${income}" onchange="setBusinessIncome('${esc(month)}',this.value)" aria-label="Total earnings"></div><div class="business-kpi"><span>Used</span><b>${money(used)}</b></div><div class="business-kpi"><span>Left</span><b>${money(left)}</b></div></div>`;
-  document.getElementById("businessUses").innerHTML=uses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
-  const bm=document.getElementById("businessMonth");
-  if(bm)bm.onchange=()=>{const label=monthKeyToLabel(bm.value);if(!label)return;ensureMonth(label);currentMonth=label;saveLocal();render();cloudSave()};
+  state.business=state.business||{};state.businessUses=state.businessUses||[];
+  const month=businessSelectedMonth||currentMonth;ensureMonth(month);
+  const allEarnings=Object.values(state.business).reduce((a,x)=>a+num(x?.income),0);
+  const allUsed=state.businessUses.reduce((a,x)=>a+num(x.amount),0);
+  const monthUses=state.businessUses.filter(x=>x.month===month&&(x.amount||x.howUsed));
+  const monthIncome=num(state.business[month]?.income),monthUsed=monthUses.reduce((a,x)=>a+num(x.amount),0);
+  const allLeft=allEarnings-allUsed;
+  const maxKey=monthLabelToKey(currentMonth)||todayISO().slice(0,7);
+  document.getElementById("businessTable").innerHTML=`<div class="business-overview-head"><div class="business-month-control"><label for="businessMonth">Selected month</label><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(maxKey)}" value="${esc(monthLabelToKey(month))}" title="Select business month"></div><button class="primary small" onclick="addBusinessEarnings()">+ Add earnings</button></div><div class="business-kpis"><div class="business-kpi"><span>All-time earnings</span><b>${money(allEarnings)}</b></div><div class="business-kpi"><span>All-time used</span><b>${money(allUsed)}</b></div><div class="business-kpi"><span>All-time left</span><b>${money(allLeft)}</b></div></div><div class="business-month-summary"><b>${esc(month)}</b><span>Earnings ${money(monthIncome)} · Used ${money(monthUsed)} · Left ${money(monthIncome-monthUsed)}</span></div>`;
+  document.getElementById("businessUses").innerHTML=monthUses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
+  const bm=document.getElementById("businessMonth");if(bm)bm.onchange=()=>{const label=monthKeyToLabel(bm.value);if(!label)return;businessSelectedMonth=label;ensureMonth(label);renderBusiness();cloudSave()};
 }
+function addBusinessEarnings(){
+  const month=businessSelectedMonth||currentMonth;const existing=num(state.business?.[month]?.income);
+  document.getElementById("modalTitle").textContent="Add business earnings";
+  document.getElementById("modalBody").innerHTML=`<div class="business-use-form"><label>Month<input id="earnMonth" class="month-picker" type="month" min="2020-01" max="${esc(monthLabelToKey(currentMonth)||todayISO().slice(0,7))}" value="${esc(monthLabelToKey(month))}"></label><label>Additional earnings amount<input id="earnAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="₹ 0"></label><div class="muted">Already recorded for this month: ${money(existing)}. The amount entered will be added to it.</div><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessEarnings()">Add earnings</button></div></div>`;
+  document.getElementById("modal").classList.remove("hidden");
+}
+function saveBusinessEarnings(){const key=document.getElementById("earnMonth")?.value;const month=monthKeyToLabel(key);const amount=num(document.getElementById("earnAmount")?.value);if(!month||amount<=0)return;state.business=state.business||{};state.business[month]=state.business[month]||{income:0};state.business[month].income=num(state.business[month].income)+amount;businessSelectedMonth=month;ensureMonth(month);saveLocal();closeModal();render();cloudSave()}
 function setBusinessIncome(k,v){state.business=state.business||{};state.business[k]=state.business[k]||{income:0};state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
 function toggleBusinessHousehold(){const yes=document.getElementById("buHousehold")?.value==="Yes";const wrap=document.getElementById("buHouseholdCategoryWrap");if(wrap)wrap.hidden=!yes}
 function businessMonthPickerValue(month){const key=monthLabelToKey(month);return key||todayISO().slice(0,7)}
@@ -439,7 +454,23 @@ function renderParents(){
   (state.legacyReceivables||[]).forEach((x,i)=>all.push({month:x.month||"Prior",x,i,legacy:true,source:"legacy"}));
   const rows=all.map(r=>({...r,pending:Math.max(0,num(r.x.amount)-num(r.x.received))})).sort((a,b)=>{const ak=monthLabelToKey(a.month),bk=monthLabelToKey(b.month);if(ak&&bk)return ak.localeCompare(bk);if(ak)return -1;if(bk)return 1;return String(a.month).localeCompare(String(b.month))});
   const total=rows.reduce((a,r)=>a+r.pending,0);
-  document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="receivable-mobile-list">${rows.map(r=>`<div class="receivable-mobile-card"><div class="receivable-card-top"><div><small>${esc(r.month)}</small><b>${esc(r.x.lender||"")}</b></div><span class="pill ${r.pending?"pending":"settled"}">${receivableStatus(r.x)}</span></div><div class="receivable-card-grid"><div><small>Amount</small><strong>${money(r.x.amount)}</strong></div><label><small>Received</small><input class="cell-input amount-input" type="number" value="${num(r.x.received)}" onchange="setReceivableReceivedSource('${esc(r.source)}','${esc(r.month)}',${Number.isInteger(r.i)?r.i:-1},this.value)"></label><div><small>Pending</small><strong>${money(r.pending)}</strong></div></div></div>`).join("")||`<div class="empty">No receivables.</div>`}</div><div class="receivable-desktop-table table-wrap"><table class="finance-table parents-table"><thead><tr><th>Month</th><th>Debtor name</th><th>Amount</th><th>Received</th><th>Pending</th><th>Status</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.month)}</td><td>${esc(r.x.lender||"")}</td><td class="money">${money(r.x.amount)}</td><td><input class="cell-input amount-input" type="number" value="${num(r.x.received)}" onchange="setReceivableReceivedSource('${esc(r.source)}','${esc(r.month)}',${Number.isInteger(r.i)?r.i:-1},this.value)"></td><td class="money">${money(r.pending)}</td><td><span class="pill ${r.pending?"pending":"settled"}">${receivableStatus(r.x)}</span></td></tr>`).join("")||`<tr><td colspan="6" class="empty">No receivables.</td></tr>`}</tbody></table></div>`;
+  const renderRow=r=>`<div class="receivable-line"><div class="receivable-person"><small>${esc(r.month)}</small><b>${esc(r.x.lender||"")}</b><small>Amount lent ${money(r.x.amount)}</small></div><div class="receivable-line-value"><small>Received</small><b>${money(r.x.received)}</b></div><div class="receivable-line-value"><small>Pending</small><b>${money(r.pending)}</b><span class="pill ${r.pending?"pending":"settled"}">${receivableStatus(r.x)}</span></div><button class="edit-icon" title="Edit amount lent and received" onclick="editReceivableSource('${esc(r.source)}','${esc(r.month)}',${Number.isInteger(r.i)?r.i:-1})">✎</button></div>`;
+  document.getElementById("parentsTable").innerHTML=`<div class="receivable-total"><div><span class="muted">TOTAL PENDING NOW</span><strong>${money(total)}</strong></div><span class="pill ${total?"pending":"settled"}">${total?"Pending":"Settled"}</span></div><div class="receivable-line-list">${rows.map(renderRow).join("")||`<div class="empty">No receivables.</div>`}</div>`;
+}
+function editReceivableSource(source,month,i){
+  let x=null;
+  if(source==="mummy"){const loan=(state.months?.[month]?.fixed||[]).find(v=>String(v.name||"").trim().toLowerCase()==="mummy loan");if(loan)x={lender:"Mummy",amount:num(loan.amount),received:num(state.mummyLoanReceived?.[month])};}
+  else {const list=source==="legacy"?(state.legacyReceivables||[]):state.months?.[month]?.receivableExpenses;x=list?.[i];}
+  if(!x)return;
+  document.getElementById("modalTitle").textContent="Edit receivable";
+  document.getElementById("modalBody").innerHTML=`<div class="business-use-form"><label>Debtor name<input id="editRecName" value="${esc(x.lender||"")}" ${source==="mummy"?"disabled":""}></label><label>Amount lent<input id="editRecAmount" type="number" min="0" value="${num(x.amount)}"></label><label>Amount received<input id="editRecReceived" type="number" min="0" value="${num(x.received)}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveReceivableEdit('${esc(source)}','${esc(month)}',${Number.isInteger(i)?i:-1})">Save changes</button></div></div>`;
+  document.getElementById("modal").classList.remove("hidden");
+}
+function saveReceivableEdit(source,month,i){
+  const amount=Math.max(0,num(document.getElementById("editRecAmount")?.value)),received=Math.min(amount,Math.max(0,num(document.getElementById("editRecReceived")?.value)));
+  if(source==="mummy"){const loan=(state.months?.[month]?.fixed||[]).find(v=>String(v.name||"").trim().toLowerCase()==="mummy loan");if(loan)loan.amount=amount;state.mummyLoanReceived=state.mummyLoanReceived||{};state.mummyLoanReceived[month]=received;}
+  else {const list=source==="legacy"?(state.legacyReceivables||[]):state.months?.[month]?.receivableExpenses;const x=list?.[i];if(!x)return;x.lender=(document.getElementById("editRecName")?.value||x.lender||"").trim();x.amount=amount;x.received=received;}
+  saveLocal();closeModal();render();cloudSave();
 }
 function setReceivableReceivedSource(source,month,i,v){
   if(source==="mummy"){
@@ -458,7 +489,15 @@ function setReceivableReceivedSource(source,month,i,v){
 function setReceivableReceivedByMonth(month,i,v){setReceivableReceivedSource("lending",month,i,v)}
 function addParentRow(){addReceivableRow()}
 
-function renderYearly(){const year=document.getElementById("yearSelect").value;const ms=months().filter(m=>m.endsWith(year));const rows=ms.map(m=>{const c=calc(m),b=state.business[m];return `<tr><td>${m}</td><td class="money">${money(c.income)}</td><td class="money">${money(c.fixedDue)}</td><td class="money">${money(c.fixed)}</td><td class="money">${money(c.cardsDue)}</td><td class="money">${money(c.cards)}</td><td class="money">${money(c.householdBudget)}</td><td class="money">${money(c.householdActual)}</td><td class="money">${money(c.plannedSavings)}</td><td class="money">${money(c.monthlyPosition)}</td><td class="money">${money(b?.income||0)}</td><td class="money">${money(c.receivablePending)}</td></tr>`}).join("");document.getElementById("yearlyTable").innerHTML=`<div class="yearly-note">Annual view — <b>Due/Budget</b> shows what was planned; <b>Paid/Actual</b> shows what was actually paid or spent.</div><div class="table-wrap yearly-wrap"><table class="yearly-table"><thead><tr><th>Month</th><th>Income</th><th>Fixed due</th><th>Fixed paid</th><th>Card due</th><th>Card paid</th><th>Household budget</th><th>Household actual</th><th>Planned savings</th><th>Position available</th><th>Business income</th><th>Receivables</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+function renderYearly(){
+  const year=document.getElementById("yearSelect").value;
+  const cap=monthLabelToKey(currentMonth)||todayISO().slice(0,7);
+  const ms=months().filter(m=>m.endsWith(year)&&monthLabelToKey(m)<=cap);
+  const data=ms.map(m=>{const c=calc(m);const savings=num(c.actualSavings);const expenses=num(c.fixed)+num(c.cards)+num(c.householdActual)+num(c.receivableGiven);return {m,income:c.income,expenses,savings,balance:c.income-expenses-savings}});
+  const totals=data.reduce((a,r)=>({income:a.income+r.income,expenses:a.expenses+r.expenses,savings:a.savings+r.savings,balance:a.balance+r.balance}),{income:0,expenses:0,savings:0,balance:0});
+  const rows=data.map(r=>`<tr><td>${esc(r.m)}</td><td class="money">${money(r.income)}</td><td class="money">${money(r.expenses)}</td><td class="money">${money(r.savings)}</td><td class="money">${money(r.balance)}</td></tr>`).join("");
+  document.getElementById("yearlyTable").innerHTML=`<div class="yearly-note">Year-to-date totals through ${esc(data.at(-1)?.m||year)}. Expenses include fixed expenses paid, credit-card payments, household actuals and lending amounts.</div><div class="table-wrap yearly-wrap"><table class="yearly-table yearly-simple"><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Savings</th><th>Balance</th></tr></thead><tbody>${rows}<tr class="yearly-total"><th>TOTAL</th><th class="money">${money(totals.income)}</th><th class="money">${money(totals.expenses)}</th><th class="money">${money(totals.savings)}</th><th class="money">${money(totals.balance)}</th></tr></tbody></table></div>`;
+}
 function selectHTML(id,value,items){return `<select id="${id}">${items.map(x=>`<option ${x===value?"selected":""}>${esc(x)}</option>`).join("")}</select>`}
 
 async function sb(path,options={}){const headers={"apikey":SB_KEY,"Content-Type":"application/json",...(options.headers||{})};if(session?.access_token)headers.Authorization=`Bearer ${session.access_token}`;const r=await fetch(SB_URL+path,{...options,headers});let data=null;try{data=await r.json()}catch(e){}if(!r.ok)throw new Error(data?.msg||data?.message||data?.error_description||data?.error||`Supabase error ${r.status}`);return data}

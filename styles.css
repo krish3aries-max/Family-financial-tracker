@@ -215,3 +215,36 @@ body{font-size:14px}
 .business-use-text{min-width:0;line-height:1.45}
 .business-use-actions{display:flex;gap:6px;flex:0 0 auto}
 @media(max-width:760px){.business-kpis{grid-template-columns:1fr 1fr 1fr;gap:7px}.business-kpi{padding:10px 8px}.business-kpi b{font-size:16px}.business-month-picker{width:100%;min-width:0}.business-overview-head{display:block}.business-use-row{align-items:flex-start}.business-use-text{font-size:13px}}
+
+/* October 2026 refinement: compact all-time business summary and line-based receivables */
+.business-overview-head{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.business-month-control{display:flex;flex-direction:column;gap:7px;flex:1;min-width:210px;font-size:13px;font-weight:750;color:var(--muted)}
+.business-month-picker{width:100%;min-width:0;min-height:48px;padding:10px 13px;font-size:16px;font-weight:700;box-sizing:border-box}
+.business-kpis{margin-bottom:14px}
+.business-month-summary{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--accent-soft);font-size:13px;flex-wrap:wrap}
+.business-month-summary span{color:var(--muted);font-weight:650}
+.receivable-line-list{display:flex;flex-direction:column;gap:0;margin-top:12px}
+.receivable-line{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(75px,.7fr) minmax(85px,.8fr) 38px;gap:12px;align-items:center;padding:13px 4px;border-bottom:1px solid var(--line);min-width:0}
+.receivable-person,.receivable-line-value{display:flex;flex-direction:column;gap:4px;min-width:0}
+.receivable-person small,.receivable-line-value small{font-size:11px;color:var(--muted);font-weight:650}
+.receivable-person b{font-size:15px;overflow-wrap:anywhere}
+.receivable-person small:last-child{font-size:11px}
+.receivable-line-value b{font-size:14px;overflow-wrap:anywhere}
+.receivable-line .pill{align-self:flex-start;font-size:10px;margin-top:3px}
+.yearly-simple{min-width:600px}
+.yearly-total{background:var(--accent-soft);font-weight:800;border-top:2px solid var(--line)}
+@media(max-width:760px){
+ .business-overview-head{align-items:stretch;flex-direction:column}
+ .business-overview-head>.primary{width:100%;min-height:44px}
+ .business-month-control{width:100%;min-width:0}
+ .business-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .business-kpi{padding:10px 7px}
+ .business-kpi span{font-size:9px;letter-spacing:.04em}
+ .business-kpi b{font-size:14px;overflow-wrap:anywhere}
+ .business-month-summary{align-items:flex-start;flex-direction:column}
+ .receivable-line{grid-template-columns:minmax(0,1fr) minmax(65px,.6fr) minmax(75px,.7fr) 34px;gap:7px;padding:12px 0}
+ .receivable-person b{font-size:13px}
+ .receivable-person small,.receivable-line-value small{font-size:10px}
+ .receivable-line-value b{font-size:12px}
+ .receivable-line .edit-icon{width:34px;height:36px;padding:0}
+}
