@@ -376,7 +376,12 @@ function deleteSavingsRow(i){if(!confirm("Delete this planned saving?"))return;n
 function closeModal(){document.getElementById("modal").classList.add("hidden")}
 function businessMonths(){
   const maxKey=monthLabelToKey(currentMonth)||monthLabelToKey("October 2026");
-  return Object.keys(state.months||{}).filter(m=>{const k=monthLabelToKey(m);return k&&k<=maxKey}).sort((a,b)=>monthLabelToKey(a).localeCompare(monthLabelToKey(b)));
+  const labels=new Set([
+    ...Object.keys(state.months||{}),
+    ...Object.keys(state.business||{}),
+    ...(state.businessUses||[]).map(x=>x.month||"")
+  ]);
+  return [...labels].filter(m=>{const k=monthLabelToKey(m);return k&&k<=maxKey}).sort((a,b)=>monthLabelToKey(a).localeCompare(monthLabelToKey(b)));
 }
 function businessHouseholdCategories(month){
   ensureMonth(month);
@@ -392,7 +397,7 @@ function renderBusiness(){
   const monthIncome=num(state.business[month]?.income),monthUsed=monthUses.reduce((a,x)=>a+num(x.amount),0);
   const allLeft=allEarnings-allUsed;
   const maxKey=monthLabelToKey(currentMonth)||todayISO().slice(0,7);
-  const years=[...new Set([...Object.keys(state.business||{}),...(state.businessUses||[]).map(x=>x.month)].map(monthLabelToKey).filter(k=>k&&k<=maxKey).map(k=>k.slice(0,4)))].sort();
+  const years=[...new Set(businessMonths().map(monthLabelToKey).filter(k=>k&&k<=maxKey).map(k=>k.slice(0,4)))].sort();
   const drillHtml=(kind)=>{
     if(!businessDrillOpen[kind])return '';
     return `<div class="business-drill">${years.map(y=>{
@@ -402,7 +407,7 @@ function renderBusiness(){
       return `<div class="business-drill-year"><button type="button" onclick="toggleBusinessYear('${kind}','${y}')"><b>${y}</b><strong>${money(total)}</strong><span>${businessYearOpen[kind+'-'+y]?'−':'+'}</span></button>${businessYearOpen[kind+'-'+y]?ym.map(m=>`<div class="business-drill-month"><span>${esc(m)}</span><b>${money(val(m))}</b></div>`).join('')||'<div class="empty">No entries</div>':''}</div>`;
     }).join('')||'<div class="empty">No recorded entries yet.</div>'}</div>`;
   };
-  document.getElementById("businessTable").innerHTML=`<div class="business-kpis business-kpis-top"><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('earnings')"><span>All-time earnings</span><b>${money(allEarnings)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('used')"><span>All-time used</span><b>${money(allUsed)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('left')"><span>All-time left</span><b>${money(allLeft)}</b></button></div>${drillHtml('earnings')}${drillHtml('used')}${drillHtml('left')}<div class="business-overview-head"><div class="business-month-control"><label for="businessMonth">Selected month</label><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(maxKey)}" value="${esc(monthLabelToKey(month))}" title="Select business month"></div><button class="primary small" onclick="addBusinessEarnings()">+ Add earnings</button></div><button type="button" class="business-month-summary ${businessDrillOpen.month?'is-open':''}" onclick="toggleBusinessDrill('month')" aria-expanded="${!!businessDrillOpen.month}"><b>${esc(month)}</b><span>Earnings ${money(monthIncome)} · Used ${money(monthUsed)} · Left ${money(monthIncome-monthUsed)}</span><span class="business-summary-chevron">${businessDrillOpen.month?'⌃':'⌄'}</span></button>${businessDrillOpen.month?`<div class="business-month-detail"><div><span>Earnings</span><b>${money(monthIncome)}</b></div><div><span>Usage</span><b>${money(monthUsed)}</b></div>${monthUses.map(x=>`<div class="business-drill-month"><span>${esc(x.howUsed||'Business use')}</span><b>${money(x.amount)}</b></div>`).join('')||'<div class="empty">No usage entries for this month.</div>'}</div>`:''}`;
+  document.getElementById("businessTable").innerHTML=`<div class="business-kpis business-kpis-top"><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('earnings')"><span>All-time earnings</span><b>${money(allEarnings)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('used')"><span>All-time used</span><b>${money(allUsed)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('left')"><span>All-time left</span><b>${money(allLeft)}</b></button></div>${drillHtml('earnings')}${drillHtml('used')}${drillHtml('left')}<div class="business-overview-head"><div class="business-month-control"><label for="businessMonth">Selected month</label><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(maxKey)}" value="${esc(monthLabelToKey(month))}" title="Select business month"></div><button class="primary small" onclick="addBusinessEarnings()">+ Add earnings</button></div><button type="button" class="business-month-summary ${businessDrillOpen.month?'is-open':''}" onclick="toggleBusinessDrill('month')" aria-expanded="${!!businessDrillOpen.month}"><b>${esc(month)}</b><span>Earnings ${money(monthIncome)} · Used ${money(monthUsed)} · Left ${money(monthIncome-monthUsed)}</span><span class="business-summary-chevron">${businessDrillOpen.month?'⌃':'⌄'}</span></button>${businessDrillOpen.month?`<div class="business-month-detail business-earnings-detail"><div><span>Monthly earnings</span><b>${money(monthIncome)}</b></div></div>`:''}`;
   document.getElementById("businessUses").innerHTML=monthUses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
   const bm=document.getElementById("businessMonth");if(bm)bm.onchange=()=>{const label=monthKeyToLabel(bm.value);if(!label)return;businessSelectedMonth=label;ensureMonth(label);renderBusiness();cloudSave()};
 }
@@ -509,8 +514,9 @@ function renderYearly(){
   const selected=String(select?.value||new Date().getFullYear());
   const currentKey=monthLabelToKey(currentMonth)||todayISO().slice(0,7);
   const currentYear=Number(currentKey.slice(0,4)), currentMonthNum=Number(currentKey.slice(5,7));
-  const years=Array.from({length:Math.max(1,currentYear+5-2020+1)},(_,i)=>2020+i);
-  Object.keys(state.months||{}).forEach(m=>{const y=Number((monthLabelToKey(m)||'').slice(0,4));if(y>=2020&&!years.includes(y))years.push(y)});years.sort((a,b)=>a-b);
+  const knownYears=new Set([currentYear]);
+  [...Object.keys(state.months||{}),...Object.keys(state.business||{}),...(state.businessUses||[]).map(x=>x.month||'')].forEach(m=>{const y=Number((monthLabelToKey(m)||'').slice(0,4));if(y>=2020&&y<=currentYear)knownYears.add(y)});
+  const years=[...knownYears].sort((a,b)=>a-b);
   if(select){const keep=selected;select.innerHTML=years.map(y=>`<option value="${y}" ${String(y)===keep?'selected':''}>${y}</option>`).join('');if(!years.includes(Number(keep)))select.value=String(currentYear)}
   const year=Number(select?.value||currentYear);
   const last=year<currentYear?12:year===currentYear?currentMonthNum:0;
