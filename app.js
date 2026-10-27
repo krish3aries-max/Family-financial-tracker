@@ -10,6 +10,7 @@ let businessSelectedMonth="October 2026";
 let businessDrillOpen={earnings:false,used:false,left:false,month:false};
 let businessYearOpen={} ;
 let focusedMonthPanel=null;
+let startupPromptShown=false;
 
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
@@ -99,7 +100,11 @@ function openQuickExpense(){
   showQuickExpenseEntry(todayISO());
 }
 function openStartupExpensePrompt(){
-  document.getElementById("modal").classList.remove("hidden");
+  if(startupPromptShown)return;
+  const modal=document.getElementById("modal");
+  if(!modal || !modal.classList.contains("hidden"))return;
+  startupPromptShown=true;
+  modal.classList.remove("hidden");
   document.getElementById("modalTitle").textContent="Daily expenses";
   document.getElementById("modalBody").innerHTML=`<div class="expense-question"><div class="expense-question-title">Do you have any expenses to enter?</div><div class="expense-question-sub">Add today's expenses in a few seconds.</div><div class="expense-question-actions"><button class="small expense-no" onclick="closeModal()">No</button><button class="primary expense-yes" onclick="showQuickExpenseEntry()">Yes</button></div></div>`;
 }
@@ -252,7 +257,7 @@ function renderSelects(){
     input.value=value;
   }
 }
-function openView(v){document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===v));render()}
+function openView(v){clearFocusedMonthPanel();document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===v));render()}
 function render(){renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly();setSaveState()}
 function renderDashboard(){
   const c=calc(currentMonth),d=state.months[currentMonth];
@@ -317,7 +322,7 @@ function toggleFocusedMonthPanel(panel){
   focusedMonthPanel=null;
   if(!wasFocused){panel.classList.add("focused-month-panel");document.body.classList.add("month-panel-focus-active");focusedMonthPanel=panel;}
 }
-function clearFocusedMonthPanel(){if(!focusedMonthPanel)return;focusedMonthPanel.classList.remove("focused-month-panel");focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
+function clearFocusedMonthPanel(){document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel"));focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
 
 function bindSectionLongPress(){
   document.querySelectorAll(".month-panel").forEach(panel=>{
@@ -332,6 +337,8 @@ function bindSectionLongPress(){
 }
 
 function renderMonth(){
+  // Rebuilding monthly panels invalidates any stored DOM reference; clear focus/blur first.
+  clearFocusedMonthPanel();
   normalizeState();
   const d=state.months[currentMonth]; const c=calc(currentMonth);
   document.getElementById("monthTitle").textContent=currentMonth;
@@ -412,26 +419,42 @@ function renderBusiness(){
   const drillHtml=(kind)=>{
     if(!businessDrillOpen[kind])return '';
     return `<div class="business-drill">${years.map(y=>{
-      const ym=businessMonths().filter(m=>m.endsWith(y));
+      const lastMonth=Number(y)<Number(maxKey.slice(0,4))?12:Number(y)===Number(maxKey.slice(0,4))?Number(maxKey.slice(5,7)):0;
+      const ym=Array.from({length:lastMonth},(_,i)=>monthKeyToLabel(`${y}-${String(i+1).padStart(2,"0")}`));
       const val=m=>kind==='earnings'?num(state.business[m]?.income):kind==='used'?state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0):num(state.business[m]?.income)-state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0);
       const total=ym.reduce((a,m)=>a+val(m),0);
-      return `<div class="business-drill-year"><button type="button" onclick="toggleBusinessYear('${kind}','${y}')"><b>${y}</b><strong>${money(total)}</strong><span>${businessYearOpen[kind+'-'+y]?'−':'+'}</span></button>${businessYearOpen[kind+'-'+y]?ym.map(m=>`<div class="business-drill-month"><span>${esc(m)}</span><b>${money(val(m))}</b></div>`).join('')||'<div class="empty">No entries</div>':''}</div>`;
+      return `<div class="business-drill-year"><button type="button" onclick="toggleBusinessYear('${kind}','${y}')"><b>${y}</b><strong>${money(total)}</strong><span>${businessYearOpen[kind+'-'+y]?'−':'+'}</span></button>${businessYearOpen[kind+'-'+y]?ym.map(m=>`<div class="business-drill-month"><span>${esc(m)}</span><b>${money(val(m))}</b>${kind==='earnings'?`<button type="button" class="edit-icon business-month-edit" title="Edit ${esc(m)} earnings" onclick="editBusinessMonthEarnings('${esc(m)}')">✎</button>`:''}</div>`).join('')||'<div class="empty">No entries</div>':''}</div>`;
     }).join('')||'<div class="empty">No recorded entries yet.</div>'}</div>`;
   };
-  document.getElementById("businessTable").innerHTML=`<div class="business-kpis business-kpis-top"><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('earnings')"><span>All-time earnings</span><b>${money(allEarnings)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('used')"><span>All-time used</span><b>${money(allUsed)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('left')"><span>All-time left</span><b>${money(allLeft)}</b></button></div>${drillHtml('earnings')}${drillHtml('used')}${drillHtml('left')}<div class="business-overview-head"><div class="business-month-control"><label for="businessMonth">Selected month</label><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(maxKey)}" value="${esc(monthLabelToKey(month))}" title="Select business month"></div><button class="primary small" onclick="addBusinessEarnings()">+ Add earnings</button></div><button type="button" class="business-month-summary ${businessDrillOpen.month?'is-open':''}" onclick="toggleBusinessDrill('month')" aria-expanded="${!!businessDrillOpen.month}"><b>${esc(month)}</b><span>Earnings ${money(monthIncome)} · Used ${money(monthUsed)} · Left ${money(monthIncome-monthUsed)}</span><span class="business-summary-chevron">${businessDrillOpen.month?'⌃':'⌄'}</span></button>${businessDrillOpen.month?`<div class="business-month-detail business-earnings-detail"><div><span>Monthly earnings</span><b>${money(monthIncome)}</b></div></div>`:''}`;
+  document.getElementById("businessTable").innerHTML=`<div class="business-kpis business-kpis-top"><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('earnings')"><span>All-time earnings</span><b>${money(allEarnings)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('used')"><span>All-time used</span><b>${money(allUsed)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('left')"><span>All-time left</span><b>${money(allLeft)}</b></button></div>${drillHtml('earnings')}${drillHtml('used')}${drillHtml('left')}<div class="business-overview-head"><div class="business-month-control"><label for="businessMonth">Selected month</label><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(maxKey)}" value="${esc(monthLabelToKey(month))}" title="Select business month"></div><button class="primary small" onclick="addBusinessEarnings()">+ Add earnings</button></div><button type="button" class="business-month-summary ${businessDrillOpen.month?'is-open':''}" onclick="toggleBusinessDrill('month')" aria-expanded="${!!businessDrillOpen.month}"><b>${esc(month)}</b><span>Earnings ${money(monthIncome)} · Used ${money(monthUsed)} · Left ${money(monthIncome-monthUsed)}</span><span class="business-summary-chevron">${businessDrillOpen.month?'⌃':'⌄'}</span></button>${businessDrillOpen.month?`<div class="business-month-detail business-earnings-detail">${renderBusinessEarningEntries(month,monthIncome)}</div>`:''}`;
   document.getElementById("businessUses").innerHTML=monthUses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
   const bm=document.getElementById("businessMonth");if(bm)bm.onchange=()=>{const label=monthKeyToLabel(bm.value);if(!label)return;businessSelectedMonth=label;ensureMonth(label);renderBusiness();cloudSave()};
 }
 function toggleBusinessDrill(kind){businessDrillOpen[kind]=!businessDrillOpen[kind];renderBusiness()}
 function toggleBusinessYear(kind,year){const k=kind+'-'+year;businessYearOpen[k]=!businessYearOpen[k];renderBusiness()}
 
+function renderBusinessEarningEntries(month,monthIncome){
+  const b=state.business?.[month]||{};const entries=Array.isArray(b.entries)?b.entries:[];
+  const entryTotal=entries.reduce((a,e)=>a+num(e.amount),0);const legacy=Math.max(0,num(b.income)-entryTotal);
+  const rows=entries.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(e=>`<div class="business-earning-entry"><div><span>${esc(e.date||'Date not set')}</span><b>${money(e.amount)}</b></div><button type="button" class="edit-icon" title="Edit earning entry" onclick="editBusinessEarningEntry('${esc(month)}','${esc(e.id)}')">✎</button></div>`).join('');
+  return `${legacy>0?`<div class="business-earning-entry"><div><span>Previously recorded earnings</span><b>${money(legacy)}</b></div><button type="button" class="edit-icon" title="Edit previous monthly earnings" onclick="editBusinessMonthEarnings('${esc(month)}')">✎</button></div>`:''}${rows||(legacy>0?'':'<div class="empty">No dated earnings entries yet. Use Add earnings to record one.</div>')}<div class="business-earning-total"><span>Total monthly earnings</span><b>${money(monthIncome)}</b><button type="button" class="edit-icon" title="Edit monthly earnings total" onclick="editBusinessMonthEarnings('${esc(month)}')">✎</button></div>`;
+}
 function addBusinessEarnings(){
   const month=businessSelectedMonth||currentMonth;const existing=num(state.business?.[month]?.income);
   document.getElementById("modalTitle").textContent="Add business earnings";
-  document.getElementById("modalBody").innerHTML=`<div class="business-use-form"><label>Month<input id="earnMonth" class="month-picker" type="month" min="2020-01" max="${esc(monthLabelToKey(currentMonth)||todayISO().slice(0,7))}" value="${esc(monthLabelToKey(month))}"></label><label>Additional earnings amount<input id="earnAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="₹ 0"></label><div class="muted">Already recorded for this month: ${money(existing)}. The amount entered will be added to it.</div><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessEarnings()">Add earnings</button></div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="business-use-form"><label>Month<input id="earnMonth" class="month-picker" type="month" min="2020-01" max="${esc(monthLabelToKey(currentMonth)||todayISO().slice(0,7))}" value="${esc(monthLabelToKey(month))}"></label><label>Date received<input id="earnDate" type="date" value="${todayISO()}"></label><label>Earnings amount<input id="earnAmount" type="number" min="0" step="1" inputmode="decimal" placeholder="₹ 0"></label><div class="muted">Already recorded for this month: ${money(existing)}. The amount entered will be added to it.</div><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessEarnings()">Add earnings</button></div></div>`;
   document.getElementById("modal").classList.remove("hidden");
 }
-function saveBusinessEarnings(){const key=document.getElementById("earnMonth")?.value;const month=monthKeyToLabel(key);const amount=num(document.getElementById("earnAmount")?.value);if(!month||amount<=0)return;state.business=state.business||{};state.business[month]=state.business[month]||{income:0};state.business[month].income=num(state.business[month].income)+amount;businessSelectedMonth=month;ensureMonth(month);saveLocal();closeModal();render();cloudSave()}
+function saveBusinessEarnings(){const key=document.getElementById("earnMonth")?.value;const month=monthKeyToLabel(key);const amount=num(document.getElementById("earnAmount")?.value);const date=document.getElementById("earnDate")?.value||todayISO();if(!month||amount<=0)return;state.business=state.business||{};state.business[month]=state.business[month]||{income:0,entries:[]};state.business[month].entries=Array.isArray(state.business[month].entries)?state.business[month].entries:[];state.business[month].entries.push({id:`be-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,date,amount});state.business[month].income=num(state.business[month].income)+amount;businessSelectedMonth=month;ensureMonth(month);saveLocal();closeModal();render();cloudSave()}
+function editBusinessMonthEarnings(month){
+ const b=state.business?.[month]||{income:0};const entries=Array.isArray(b.entries)?b.entries:[];const legacy=Math.max(0,num(b.income)-entries.reduce((a,e)=>a+num(e.amount),0));
+ document.getElementById('modalTitle').textContent='Edit monthly earnings';
+ document.getElementById('modalBody').innerHTML=`<div class="business-use-form"><label>Month<input disabled value="${esc(month)}"></label><label>Previously recorded earnings amount<input id="editLegacyEarnings" type="number" min="0" step="1" value="${legacy}"></label><div class="muted">This changes only the undated/previously recorded amount. Dated entries remain unchanged.</div><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessMonthEarnings('${esc(month)}')">Save changes</button></div></div>`;
+ document.getElementById('modal').classList.remove('hidden');
+}
+function saveBusinessMonthEarnings(month){const b=state.business[month]||{income:0,entries:[]};const entries=Array.isArray(b.entries)?b.entries:[];const dated=entries.reduce((a,e)=>a+num(e.amount),0);b.income=dated+num(document.getElementById('editLegacyEarnings')?.value);state.business[month]=b;businessSelectedMonth=month;saveLocal();closeModal();render();cloudSave()}
+function editBusinessEarningEntry(month,id){const b=state.business?.[month];const e=b?.entries?.find(x=>String(x.id)===String(id));if(!e)return;document.getElementById('modalTitle').textContent='Edit earning entry';document.getElementById('modalBody').innerHTML=`<div class="business-use-form"><label>Date received<input id="editEarnDate" type="date" value="${esc(e.date||todayISO())}"></label><label>Amount<input id="editEarnAmount" type="number" min="0" step="1" value="${num(e.amount)}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessEarningEntry('${esc(month)}','${esc(id)}')">Save changes</button></div></div>`;document.getElementById('modal').classList.remove('hidden')}
+function saveBusinessEarningEntry(month,id){const b=state.business?.[month];const e=b?.entries?.find(x=>String(x.id)===String(id));if(!e)return;const old=num(e.amount);e.date=document.getElementById('editEarnDate')?.value||e.date;e.amount=num(document.getElementById('editEarnAmount')?.value);b.income=Math.max(0,num(b.income)-old+num(e.amount));businessSelectedMonth=month;saveLocal();closeModal();render();cloudSave()}
 function setBusinessIncome(k,v){state.business=state.business||{};state.business[k]=state.business[k]||{income:0};state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
 function toggleBusinessHousehold(){const yes=document.getElementById("buHousehold")?.value==="Yes";const wrap=document.getElementById("buHouseholdCategoryWrap");if(wrap)wrap.hidden=!yes}
 function businessMonthPickerValue(month){const key=monthLabelToKey(month);return key||todayISO().slice(0,7)}
@@ -556,7 +579,7 @@ async function getUser(){if(!await ensureSession())return null;try{return await 
 async function pullCloud(){const user=await getUser();if(!user)return false;const rows=await sb(`/rest/v1/finance_profiles?select=data&id=eq.${encodeURIComponent(user.id)}`,{method:"GET",headers:{Prefer:"return=representation"}});if(rows?.[0]?.data?.months){state=rows[0].data;return true}return false}
 async function pushCloud(){const user=await getUser();if(!user)return false;await sb("/rest/v1/finance_profiles",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({id:user.id,data:state,updated_at:new Date().toISOString()})});return true}
 async function cloudSave(){saveLocal();if(!session)return;try{if(await pushCloud()){cloud=true;setSaveState()}}catch(e){console.error("Cloud save failed",e);setSaveState()}}
-async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render();if(document.getElementById("modal")?.classList.contains("hidden"))openStartupExpensePrompt()}
+async function initCloud(){if(!SB_URL||!SB_KEY){setSaveState();return}loadSession();if(session){try{const found=await pullCloud();if(found){cloud=true;saveLocal()}else{await pushCloud();cloud=true;saveLocal()}}catch(e){console.error(e);session=null;localStorage.removeItem(SESSION_KEY)}}setSaveState();render()}
 function openAuth(){document.getElementById("authError").textContent="";document.getElementById("authModal").classList.remove("hidden");setTimeout(()=>document.getElementById("authEmail").focus(),50)}
 function closeAuth(){document.getElementById("authModal").classList.add("hidden")}
 function authValues(){const email=document.getElementById("authEmail").value.trim(),password=document.getElementById("authPassword").value;if(!email||!password){document.getElementById("authError").textContent="Enter your email and password.";return null}if(password.length<6){document.getElementById("authError").textContent="Password must be at least 6 characters.";return null}return {email,password}}

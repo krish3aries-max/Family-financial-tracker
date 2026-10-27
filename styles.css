@@ -298,8 +298,22 @@ body{font-size:14px}
 body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter:blur(3px);opacity:.48;pointer-events:none}
 body.month-panel-focus-active main .month-panel.focused-month-panel{position:fixed;z-index:1002;left:12px;right:12px;top:calc(env(safe-area-inset-top, 0px) + 74px);width:auto;max-height:calc(100dvh - 100px);overflow:auto;box-shadow:0 20px 70px rgba(20,28,23,.25);border-color:#cbd5cd;transform:translateZ(0)}
 body.month-panel-focus-active .tabs{filter:blur(2px);opacity:.6;pointer-events:none}
-body.month-panel-focus-active::after{content:"";position:fixed;inset:0;background:rgba(30,38,33,.18);backdrop-filter:blur(5px);z-index:1000;pointer-events:none}
+body.month-panel-focus-active::after{content:"";position:fixed;inset:0;background:rgba(30,38,33,.10);z-index:900;pointer-events:none}
 .month-panel.focused-month-panel{cursor:default}
 .daily-expense-list .daily-expense-row{padding:10px 4px}
 .daily-expense-list .edit-icon,.daily-expense-list .delete-icon{min-width:30px;min-height:30px}
 @media(max-width:760px){body.month-panel-focus-active main .month-panel.focused-month-panel{left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 66px);max-height:calc(100dvh - 82px)}}
+
+/* Stability patch: keep the active monthly panel crisp above the dimmer on iOS Safari. */
+body.month-panel-focus-active main .month-panel.focused-month-panel{z-index:1100;filter:none!important;opacity:1!important;isolation:isolate;}
+body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter:blur(3px);opacity:.42;pointer-events:none;}
+
+/* Business earnings: compact date-wise entries with edit controls */
+.business-drill-month{align-items:center}
+.business-month-edit{flex:0 0 30px;width:30px;height:30px;min-width:30px;padding:0;margin-left:2px}
+.business-earning-entry,.business-earning-total{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.business-earning-entry>div,.business-earning-total>span{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.business-earning-entry span,.business-earning-total span{color:var(--muted)}
+.business-earning-entry b,.business-earning-total b{font-weight:750;text-align:right}
+.business-earning-total{grid-template-columns:minmax(0,1fr) auto auto;border-bottom:0;border-top:1px solid var(--line);margin-top:2px;padding-top:12px}
+@media(max-width:760px){.business-earning-entry,.business-earning-total{font-size:13px;gap:7px}.business-earning-entry>div{align-items:flex-start;flex-direction:column;gap:3px}.business-earning-total{grid-template-columns:minmax(0,1fr) auto auto}.business-earning-total span{font-size:12px}}
