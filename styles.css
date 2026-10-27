@@ -395,3 +395,35 @@ body.month-panel-focus-active main .month-panel.focused-month-panel .collapsible
  .month-panel .month-panel-content{padding-left:12px;padding-right:12px}
 }
 @media(prefers-reduced-motion:reduce){.month-panel,body.month-panel-focus-active main .month-panel.focused-month-panel{transition:none!important;animation:none!important}}
+
+/* Corrective patch: Monthly focus must never blur or fade the page content. */
+body.month-panel-focus-active::after{background:rgba(30,38,33,.08)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter:none!important;opacity:1!important;pointer-events:none}
+body.month-panel-focus-active .tabs{filter:none!important;opacity:1!important;pointer-events:none}
+body.month-panel-focus-active main .month-panel.focused-month-panel{filter:none!important;opacity:1!important;transform:translateY(0) scale(1);}
+.month-panel{transition:box-shadow .22s ease,border-color .22s ease,transform .22s cubic-bezier(.2,.8,.2,1)}
+
+/* Business-use rows: a stable two-column grid keeps every action aligned. */
+#businessUses .business-use-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:12px!important;width:100%;min-width:0;padding:12px 14px!important;margin:8px 0!important;box-sizing:border-box}
+#businessUses .business-use-text{min-width:0;overflow-wrap:anywhere;line-height:1.4}
+#businessUses .business-use-actions{display:flex!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;flex:0 0 auto;white-space:nowrap}
+#businessUses .business-use-actions button{width:38px;height:38px;min-width:38px;flex:0 0 38px;border-radius:11px}
+.business-earning-entry{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;padding:10px 0!important}
+.business-earning-entry>div:first-child{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;gap:10px!important;min-width:0}
+.business-earning-entry>div:first-child>span{overflow-wrap:anywhere;font-size:13px}
+.business-earning-entry>div:first-child>b{white-space:nowrap;text-align:right;font-size:14px}
+.business-earning-actions{display:flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto}
+.business-earning-actions button{width:34px!important;height:34px!important;min-width:34px!important;flex:0 0 34px!important;border-radius:10px!important}
+.business-use-form{display:grid;grid-template-columns:1fr;gap:12px}
+.business-use-form label{display:block;min-width:0}
+.business-use-form input,.business-use-form select{width:100%;min-width:0;font-size:16px!important;min-height:44px;box-sizing:border-box}
+@media(max-width:760px){
+ #businessUses .business-use-row{grid-template-columns:minmax(0,1fr) auto!important;gap:8px!important;padding:10px 9px!important}
+ #businessUses .business-use-actions{gap:5px!important}
+ #businessUses .business-use-actions button{width:32px;height:32px;min-width:32px;flex-basis:32px;border-radius:9px}
+ .business-earning-entry{grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important}
+ .business-earning-entry>div:first-child{grid-template-columns:minmax(0,1fr) auto!important;gap:7px!important}
+ .business-earning-entry>div:first-child>span{font-size:12px}
+ .business-earning-entry>div:first-child>b{font-size:13px}
+ .business-earning-actions button{width:30px!important;height:30px!important;min-width:30px!important;flex-basis:30px!important}
+}
