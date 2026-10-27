@@ -346,3 +346,52 @@ body.month-panel-focus-active .tabs{filter:blur(2px);opacity:.55;pointer-events:
  .business-overview-head{gap:10px}
  .business-overview-head>.primary{width:auto;align-self:stretch;min-height:44px}
 }
+
+/* Final polish: business earnings are compact, aligned rows on iPhone. */
+.business-overview-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px}
+.business-overview-head>.primary{min-height:48px;align-self:end;white-space:nowrap}
+.business-month-control{min-width:0}
+.business-month-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;padding:13px 15px;box-sizing:border-box}
+.business-month-summary>b{font-size:15px;line-height:1.25}
+.business-month-summary>span:not(.business-summary-chevron){font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.business-month-detail{box-sizing:border-box;width:100%;padding:8px 12px;gap:0}
+.business-earning-entry{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:9px 0;min-width:0}
+.business-earning-entry>div:first-child{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-width:0}
+.business-earning-entry>div:first-child>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.business-earning-entry>div:first-child>b{white-space:nowrap;text-align:right;font-size:14px}
+.business-earning-actions{gap:5px}
+.business-earning-actions .edit-icon,.business-earning-actions .delete-icon{width:34px;height:34px;min-width:34px;flex:0 0 34px}
+.business-use-row{padding:12px 12px;border-radius:12px}
+.business-use-text{line-height:1.35}
+
+/* iOS Safari zooms the page when modal inputs use less than 16px text. */
+.modal input,.modal select,.modal textarea,.business-use-form input,.business-use-form select{font-size:16px!important;line-height:1.35;min-height:46px;box-sizing:border-box}
+.modal-card{box-sizing:border-box;width:min(520px,100%);max-width:100%;max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain}
+.modal-actions{flex-wrap:wrap;gap:8px}
+.modal-actions button{min-height:44px}
+
+/* Smooth, reversible focus/minimize behaviour for Monthly sections. */
+.month-panel{transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .2s ease,filter .22s ease,opacity .22s ease}
+body.month-panel-focus-active{overflow:hidden}
+body.month-panel-focus-active::after{background:rgba(28,35,30,.06);backdrop-filter:blur(1.5px)}
+body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter:blur(2px);opacity:.72;pointer-events:none}
+body.month-panel-focus-active main .month-panel.focused-month-panel{box-sizing:border-box;left:10px;right:10px;top:calc(env(safe-area-inset-top, 0px) + 76px);width:auto;max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 94px);overflow-x:hidden;overflow-y:auto;padding:0;filter:none!important;opacity:1!important;background:var(--surface);box-shadow:0 18px 52px rgba(20,28,23,.20);border-color:#d3dbd5;border-radius:20px;transform:translateY(0) scale(1);z-index:1100;isolation:isolate;-webkit-overflow-scrolling:touch}
+body.month-panel-focus-active main .month-panel.focused-month-panel.focus-entering{transform:translateY(8px) scale(.985)}
+body.month-panel-focus-active main .month-panel.focused-month-panel .collapsible-head{position:sticky;top:0;z-index:2;background:var(--surface);border-radius:20px 20px 0 0;padding:16px 18px;box-sizing:border-box}
+.month-panel .collapsible-head{padding-left:18px;padding-right:18px;box-sizing:border-box}
+.month-panel .month-panel-content{padding-left:16px;padding-right:16px;box-sizing:border-box;overflow-x:hidden}
+@media(max-width:760px){
+ .business-overview-head{grid-template-columns:minmax(0,1fr);gap:10px;align-items:stretch}
+ .business-overview-head>.primary{width:100%;min-height:48px;justify-self:stretch}
+ .business-month-picker{width:100%;min-height:46px;font-size:16px}
+ .business-month-summary{align-items:stretch;flex-direction:column}
+ .business-earning-entry{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px 0}
+ .business-earning-entry>div:first-child{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .business-earning-entry>div:first-child>span{font-size:12px}
+ .business-earning-entry>div:first-child>b{font-size:13px}
+ .business-earning-actions .edit-icon,.business-earning-actions .delete-icon{width:32px;height:32px;min-width:32px;flex-basis:32px}
+ body.month-panel-focus-active main .month-panel.focused-month-panel{left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 70px);max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 84px);border-radius:18px}
+ body.month-panel-focus-active main .month-panel.focused-month-panel .collapsible-head{padding:14px 14px;border-radius:18px 18px 0 0}
+ .month-panel .month-panel-content{padding-left:12px;padding-right:12px}
+}
+@media(prefers-reduced-motion:reduce){.month-panel,body.month-panel-focus-active main .month-panel.focused-month-panel{transition:none!important;animation:none!important}}

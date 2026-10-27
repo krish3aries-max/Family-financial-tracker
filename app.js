@@ -315,23 +315,26 @@ function sectionPeek(key,d,c){
   document.getElementById("modal").classList.remove("hidden");document.getElementById("modalTitle").textContent=title;document.getElementById("modalBody").innerHTML=`<div class="section-peek"><div class="peek-summary">${esc(summary)}</div>${detail}<button class="primary peek-close" onclick="closeModal()">Close</button></div>`;
 }
 let focusPreviousOpenState=null;
+function syncMonthPanelOpenState(key){
+  const content=document.getElementById("monthPanelContent-"+key),btn=document.getElementById("monthPanelToggle-"+key);
+  if(content)content.hidden=!monthPanelOpen[key];
+  if(btn){btn.textContent=monthPanelOpen[key]?"⌃":"⌄";btn.setAttribute("aria-expanded",String(!!monthPanelOpen[key]));}
+}
 function toggleFocusedMonthPanel(panel){
   if(!panel)return;
-  const wasFocused=panel.classList.contains("focused-month-panel");
-  if(wasFocused){
-    if(focusPreviousOpenState){monthPanelOpen[focusPreviousOpenState.key]=focusPreviousOpenState.wasOpen;}
-    focusPreviousOpenState=null;
-    panel.classList.remove("focused-month-panel");document.body.classList.remove("month-panel-focus-active");focusedMonthPanel=null;
-    renderMonth();return;
+  if(panel.classList.contains("focused-month-panel")){
+    if(focusPreviousOpenState){const prev=focusPreviousOpenState;monthPanelOpen[prev.key]=prev.wasOpen;syncMonthPanelOpenState(prev.key);}
+    focusPreviousOpenState=null;panel.classList.remove("focused-month-panel","focus-entering");
+    document.body.classList.remove("month-panel-focus-active");focusedMonthPanel=null;return;
   }
-  document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel"));
+  if(focusedMonthPanel){focusedMonthPanel.classList.remove("focused-month-panel","focus-entering");}
   document.body.classList.remove("month-panel-focus-active");focusedMonthPanel=null;
   const head=panel.querySelector('.collapsible-head[data-panel-key]');const key=head?.dataset.panelKey;
-  if(key){focusPreviousOpenState={key,wasOpen:!!monthPanelOpen[key]};monthPanelOpen[key]=true;}
-  panel.classList.add("focused-month-panel");document.body.classList.add("month-panel-focus-active");focusedMonthPanel=panel;
-  renderMonth();
+  if(key){focusPreviousOpenState={key,wasOpen:!!monthPanelOpen[key]};monthPanelOpen[key]=true;syncMonthPanelOpenState(key);}
+  panel.classList.add("focused-month-panel","focus-entering");document.body.classList.add("month-panel-focus-active");focusedMonthPanel=panel;
+  requestAnimationFrame(()=>panel.classList.remove("focus-entering"));
 }
-function clearFocusedMonthPanel(){document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel"));focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
+function clearFocusedMonthPanel(){if(focusedMonthPanel&&focusPreviousOpenState){monthPanelOpen[focusPreviousOpenState.key]=focusPreviousOpenState.wasOpen;syncMonthPanelOpenState(focusPreviousOpenState.key)}document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel","focus-entering"));focusPreviousOpenState=null;focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
 
 function bindSectionLongPress(){
   document.querySelectorAll(".month-panel").forEach(panel=>{
