@@ -288,3 +288,18 @@ body{font-size:14px}
   .yearly-note{font-size:9px;line-height:1.3}
   .business-month-detail{padding:9px 11px;margin-top:6px}
 }
+
+/* Yearly deficit rows are highlighted softly without overpowering the table. */
+.yearly-table tbody tr.yearly-deficit td{background:#fff0ef;color:#8d4545}
+.yearly-table tbody tr.yearly-deficit td:first-child{border-radius:6px 0 0 6px}
+.yearly-table tbody tr.yearly-deficit td:last-child{border-radius:0 6px 6px 0}
+/* Focus a monthly section on demand while keeping the rest of the page gently blurred. */
+.month-panel{transition:filter .18s ease,transform .18s ease,box-shadow .18s ease}
+body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter:blur(3px);opacity:.48;pointer-events:none}
+body.month-panel-focus-active main .month-panel.focused-month-panel{position:fixed;z-index:1002;left:12px;right:12px;top:calc(env(safe-area-inset-top, 0px) + 74px);width:auto;max-height:calc(100dvh - 100px);overflow:auto;box-shadow:0 20px 70px rgba(20,28,23,.25);border-color:#cbd5cd;transform:translateZ(0)}
+body.month-panel-focus-active .tabs{filter:blur(2px);opacity:.6;pointer-events:none}
+body.month-panel-focus-active::after{content:"";position:fixed;inset:0;background:rgba(30,38,33,.18);backdrop-filter:blur(5px);z-index:1000;pointer-events:none}
+.month-panel.focused-month-panel{cursor:default}
+.daily-expense-list .daily-expense-row{padding:10px 4px}
+.daily-expense-list .edit-icon,.daily-expense-list .delete-icon{min-width:30px;min-height:30px}
+@media(max-width:760px){body.month-panel-focus-active main .month-panel.focused-month-panel{left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 66px);max-height:calc(100dvh - 82px)}}

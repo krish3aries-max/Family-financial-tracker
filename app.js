@@ -8,7 +8,8 @@ let state=structuredClone(window.INITIAL_DATA), currentMonth="October 2026", clo
 let monthPanelOpen={income:false,fixed:false,cards:false,household:false,savings:false,receivable:false,daily:false};
 let businessSelectedMonth="October 2026";
 let businessDrillOpen={earnings:false,used:false,left:false,month:false};
-let businessYearOpen={};
+let businessYearOpen={} ;
+let focusedMonthPanel=null;
 
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
@@ -308,6 +309,16 @@ function sectionPeek(key,d,c){
   }
   document.getElementById("modal").classList.remove("hidden");document.getElementById("modalTitle").textContent=title;document.getElementById("modalBody").innerHTML=`<div class="section-peek"><div class="peek-summary">${esc(summary)}</div>${detail}<button class="primary peek-close" onclick="closeModal()">Close</button></div>`;
 }
+function toggleFocusedMonthPanel(panel){
+  if(!panel)return;
+  const wasFocused=panel.classList.contains("focused-month-panel");
+  document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel"));
+  document.body.classList.remove("month-panel-focus-active");
+  focusedMonthPanel=null;
+  if(!wasFocused){panel.classList.add("focused-month-panel");document.body.classList.add("month-panel-focus-active");focusedMonthPanel=panel;}
+}
+function clearFocusedMonthPanel(){if(!focusedMonthPanel)return;focusedMonthPanel.classList.remove("focused-month-panel");focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
+
 function bindSectionLongPress(){
   document.querySelectorAll(".month-panel").forEach(panel=>{
     if(panel.dataset.longpressBound)return;
@@ -516,7 +527,8 @@ function renderYearly(){
   const currentYear=Number(currentKey.slice(0,4)), currentMonthNum=Number(currentKey.slice(5,7));
   const knownYears=new Set([currentYear]);
   [...Object.keys(state.months||{}),...Object.keys(state.business||{}),...(state.businessUses||[]).map(x=>x.month||'')].forEach(m=>{const y=Number((monthLabelToKey(m)||'').slice(0,4));if(y>=2020&&y<=currentYear)knownYears.add(y)});
-  const years=[...knownYears].sort((a,b)=>a-b);
+  // Offer a broad year range, including future years, rather than limiting the picker to years already present in data.
+  const years=Array.from({length:41},(_,i)=>2020+i);
   if(select){const keep=selected;select.innerHTML=years.map(y=>`<option value="${y}" ${String(y)===keep?'selected':''}>${y}</option>`).join('');if(!years.includes(Number(keep)))select.value=String(currentYear)}
   const year=Number(select?.value||currentYear);
   const last=year<currentYear?12:year===currentYear?currentMonthNum:0;
@@ -529,7 +541,7 @@ function renderYearly(){
     data.push({m,income:c.income,expenses,savings});
   }
   const totals=data.reduce((a,r)=>({income:a.income+r.income,expenses:a.expenses+r.expenses,savings:a.savings+r.savings}),{income:0,expenses:0,savings:0});
-  const rows=data.map(r=>`<tr><td>${esc(r.m)}</td><td class="money">${money(r.income)}</td><td class="money">${money(r.expenses)}</td><td class="money">${money(r.savings)}</td></tr>`).join("");
+  const rows=data.map(r=>`<tr class="${r.income<r.expenses?'yearly-deficit':''}"><td>${esc(r.m)}</td><td class="money">${money(r.income)}</td><td class="money">${money(r.expenses)}</td><td class="money">${money(r.savings)}</td></tr>`).join("");
   document.getElementById("yearlyTable").innerHTML=`<div class="yearly-note">Monthly totals through ${esc(data.at(-1)?.m||'no months yet')}. Expenses include fixed expenses paid, credit-card payments, household actuals and lending amounts.</div><div class="table-wrap yearly-wrap"><table class="yearly-table yearly-simple"><thead><tr><th>Month</th><th>Income</th><th>Expenses</th><th>Savings</th></tr></thead><tbody>${rows}<tr class="yearly-total"><th>TOTAL</th><th class="money">${money(totals.income)}</th><th class="money">${money(totals.expenses)}</th><th class="money">${money(totals.savings)}</th></tr></tbody></table></div>`;
 }
 
@@ -554,7 +566,13 @@ function signOutCloud(){localStorage.removeItem(SESSION_KEY);session=null;cloud=
 
 document.addEventListener("change",e=>{if(e.target?.id!=="dashMonth"&&e.target?.id!=="monthSelect")return;const label=monthKeyToLabel(e.target.value);if(!label)return;ensureMonth(label);currentMonth=label;saveLocal();render();cloudSave()});
 document.getElementById("yearSelect").addEventListener("change",renderYearly);
-document.addEventListener("click",e=>{const head=e.target.closest(".collapsible-head[data-panel-key]");if(!head||e.target.closest("button,input,select,a"))return;toggleMonthPanel(head.dataset.panelKey)});
+document.addEventListener("click",e=>{
+  const panel=e.target.closest(".month-panel");
+  if(document.body.classList.contains("month-panel-focus-active")&&!panel&&!e.target.closest(".tabs")){clearFocusedMonthPanel();return;}
+  const head=e.target.closest(".collapsible-head[data-panel-key]");
+  if(!head||e.target.closest("button,input,select,a"))return;
+  toggleFocusedMonthPanel(head.closest(".month-panel"));
+});
 document.addEventListener("change",e=>{if(e.target?.id==="yourIncome"){state.months[currentMonth].income.your=num(e.target.value);saveLocal();renderDashboard();cloudSave()} if(e.target?.id==="husbandIncome"){state.months[currentMonth].income.husband=num(e.target.value);saveLocal();renderDashboard();cloudSave()}});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
 document.getElementById("syncBtn").addEventListener("click",openAuth);
