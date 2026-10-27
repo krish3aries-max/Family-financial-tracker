@@ -317,3 +317,32 @@ body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter
 .business-earning-entry b,.business-earning-total b{font-weight:750;text-align:right}
 .business-earning-total{grid-template-columns:minmax(0,1fr) auto auto;border-bottom:0;border-top:1px solid var(--line);margin-top:2px;padding-top:12px}
 @media(max-width:760px){.business-earning-entry,.business-earning-total{font-size:13px;gap:7px}.business-earning-entry>div{align-items:flex-start;flex-direction:column;gap:3px}.business-earning-total{grid-template-columns:minmax(0,1fr) auto auto}.business-earning-total span{font-size:12px}}
+
+/* Final mobile polish: focused monthly accordion stays interactive and fully visible. */
+body.month-panel-focus-active{overflow:hidden}
+body.month-panel-focus-active main .month-panel.focused-month-panel{box-sizing:border-box;left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 70px);width:auto;max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 84px);overflow-x:hidden;overflow-y:auto;padding:0;filter:none!important;opacity:1!important;transform:none!important;z-index:1100;-webkit-overflow-scrolling:touch}
+body.month-panel-focus-active main .month-panel.focused-month-panel .collapsible-head{position:sticky;top:0;z-index:2;background:var(--surface);border-radius:inherit}
+body.month-panel-focus-active main .month-panel:not(.focused-month-panel){filter:blur(2px);opacity:.38;pointer-events:none}
+body.month-panel-focus-active .tabs{filter:blur(2px);opacity:.55;pointer-events:none}
+.month-panel .collapsible-head{box-sizing:border-box;max-width:100%}
+.month-panel .month-panel-content{min-width:0;max-width:100%;box-sizing:border-box;overflow-x:auto}
+
+/* Consistent, aligned business rows and earnings actions on narrow screens. */
+.business-use-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;box-sizing:border-box;width:100%;min-width:0}
+.business-use-text{min-width:0;overflow-wrap:anywhere;word-break:normal}
+.business-use-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;white-space:nowrap}
+.business-earning-entry{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.business-earning-entry>div:first-child{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;overflow-wrap:anywhere}
+.business-earning-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.business-earning-actions .edit-icon,.business-earning-actions .delete-icon{width:38px;height:38px;min-width:38px;flex:0 0 38px}
+.business-earning-total{display:none!important}
+.business-overview-head>.primary{min-height:44px;padding:12px 18px;border-radius:13px;font-weight:750;white-space:nowrap}
+@media(max-width:760px){
+ body.month-panel-focus-active main .month-panel.focused-month-panel{left:8px;right:8px;top:calc(env(safe-area-inset-top, 0px) + 66px);max-height:calc(100dvh - env(safe-area-inset-top, 0px) - 78px)}
+ .business-use-row{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 10px}
+ .business-use-actions{gap:5px}
+ .business-use-actions .edit-icon,.business-use-actions .delete-icon{width:36px;height:36px;min-width:36px;flex:0 0 36px}
+ .business-earning-actions .edit-icon,.business-earning-actions .delete-icon{width:36px;height:36px;min-width:36px;flex:0 0 36px}
+ .business-overview-head{gap:10px}
+ .business-overview-head>.primary{width:auto;align-self:stretch;min-height:44px}
+}

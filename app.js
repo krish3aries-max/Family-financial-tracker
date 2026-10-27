@@ -314,13 +314,22 @@ function sectionPeek(key,d,c){
   }
   document.getElementById("modal").classList.remove("hidden");document.getElementById("modalTitle").textContent=title;document.getElementById("modalBody").innerHTML=`<div class="section-peek"><div class="peek-summary">${esc(summary)}</div>${detail}<button class="primary peek-close" onclick="closeModal()">Close</button></div>`;
 }
+let focusPreviousOpenState=null;
 function toggleFocusedMonthPanel(panel){
   if(!panel)return;
   const wasFocused=panel.classList.contains("focused-month-panel");
+  if(wasFocused){
+    if(focusPreviousOpenState){monthPanelOpen[focusPreviousOpenState.key]=focusPreviousOpenState.wasOpen;}
+    focusPreviousOpenState=null;
+    panel.classList.remove("focused-month-panel");document.body.classList.remove("month-panel-focus-active");focusedMonthPanel=null;
+    renderMonth();return;
+  }
   document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel"));
-  document.body.classList.remove("month-panel-focus-active");
-  focusedMonthPanel=null;
-  if(!wasFocused){panel.classList.add("focused-month-panel");document.body.classList.add("month-panel-focus-active");focusedMonthPanel=panel;}
+  document.body.classList.remove("month-panel-focus-active");focusedMonthPanel=null;
+  const head=panel.querySelector('.collapsible-head[data-panel-key]');const key=head?.dataset.panelKey;
+  if(key){focusPreviousOpenState={key,wasOpen:!!monthPanelOpen[key]};monthPanelOpen[key]=true;}
+  panel.classList.add("focused-month-panel");document.body.classList.add("month-panel-focus-active");focusedMonthPanel=panel;
+  renderMonth();
 }
 function clearFocusedMonthPanel(){document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel"));focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
 
@@ -337,8 +346,6 @@ function bindSectionLongPress(){
 }
 
 function renderMonth(){
-  // Rebuilding monthly panels invalidates any stored DOM reference; clear focus/blur first.
-  clearFocusedMonthPanel();
   normalizeState();
   const d=state.months[currentMonth]; const c=calc(currentMonth);
   document.getElementById("monthTitle").textContent=currentMonth;
@@ -436,8 +443,8 @@ function toggleBusinessYear(kind,year){const k=kind+'-'+year;businessYearOpen[k]
 function renderBusinessEarningEntries(month,monthIncome){
   const b=state.business?.[month]||{};const entries=Array.isArray(b.entries)?b.entries:[];
   const entryTotal=entries.reduce((a,e)=>a+num(e.amount),0);const legacy=Math.max(0,num(b.income)-entryTotal);
-  const rows=entries.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(e=>`<div class="business-earning-entry"><div><span>${esc(e.date||'Date not set')}</span><b>${money(e.amount)}</b></div><button type="button" class="edit-icon" title="Edit earning entry" onclick="editBusinessEarningEntry('${esc(month)}','${esc(e.id)}')">✎</button></div>`).join('');
-  return `${legacy>0?`<div class="business-earning-entry"><div><span>Previously recorded earnings</span><b>${money(legacy)}</b></div><button type="button" class="edit-icon" title="Edit previous monthly earnings" onclick="editBusinessMonthEarnings('${esc(month)}')">✎</button></div>`:''}${rows||(legacy>0?'':'<div class="empty">No dated earnings entries yet. Use Add earnings to record one.</div>')}<div class="business-earning-total"><span>Total monthly earnings</span><b>${money(monthIncome)}</b><button type="button" class="edit-icon" title="Edit monthly earnings total" onclick="editBusinessMonthEarnings('${esc(month)}')">✎</button></div>`;
+  const rows=entries.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(e=>`<div class="business-earning-entry"><div><span>${esc(e.date||'Date not set')}</span><b>${money(e.amount)}</b></div><div class="business-earning-actions"><button type="button" class="edit-icon" title="Edit earning entry" onclick="editBusinessEarningEntry('${esc(month)}','${esc(e.id)}')">✎</button><button type="button" class="delete-icon" title="Delete earning entry" onclick="deleteBusinessEarningEntry('${esc(month)}','${esc(e.id)}')">×</button></div></div>`).join('');
+  return `${legacy>0?`<div class="business-earning-entry"><div><span>Previously recorded earnings</span><b>${money(legacy)}</b></div><button type="button" class="edit-icon" title="Edit previous monthly earnings" onclick="editBusinessMonthEarnings('${esc(month)}')">✎</button></div>`:''}${rows||(legacy>0?'':'<div class="empty">No dated earnings entries yet. Use Add earnings to record one.</div>')}`;
 }
 function addBusinessEarnings(){
   const month=businessSelectedMonth||currentMonth;const existing=num(state.business?.[month]?.income);
@@ -454,6 +461,13 @@ function editBusinessMonthEarnings(month){
 }
 function saveBusinessMonthEarnings(month){const b=state.business[month]||{income:0,entries:[]};const entries=Array.isArray(b.entries)?b.entries:[];const dated=entries.reduce((a,e)=>a+num(e.amount),0);b.income=dated+num(document.getElementById('editLegacyEarnings')?.value);state.business[month]=b;businessSelectedMonth=month;saveLocal();closeModal();render();cloudSave()}
 function editBusinessEarningEntry(month,id){const b=state.business?.[month];const e=b?.entries?.find(x=>String(x.id)===String(id));if(!e)return;document.getElementById('modalTitle').textContent='Edit earning entry';document.getElementById('modalBody').innerHTML=`<div class="business-use-form"><label>Date received<input id="editEarnDate" type="date" value="${esc(e.date||todayISO())}"></label><label>Amount<input id="editEarnAmount" type="number" min="0" step="1" value="${num(e.amount)}"></label><div class="modal-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary small" onclick="saveBusinessEarningEntry('${esc(month)}','${esc(id)}')">Save changes</button></div></div>`;document.getElementById('modal').classList.remove('hidden')}
+
+function deleteBusinessEarningEntry(month,id){
+ const b=state.business?.[month];if(!b||!Array.isArray(b.entries))return;
+ const i=b.entries.findIndex(x=>String(x.id)===String(id));if(i<0)return;
+ const e=b.entries[i];if(!confirm(`Delete business earning of ${money(e.amount)} dated ${e.date||'unknown date'}?`))return;
+ b.entries.splice(i,1);b.income=Math.max(0,num(b.income)-num(e.amount));businessSelectedMonth=month;saveLocal();render();cloudSave();
+}
 function saveBusinessEarningEntry(month,id){const b=state.business?.[month];const e=b?.entries?.find(x=>String(x.id)===String(id));if(!e)return;const old=num(e.amount);e.date=document.getElementById('editEarnDate')?.value||e.date;e.amount=num(document.getElementById('editEarnAmount')?.value);b.income=Math.max(0,num(b.income)-old+num(e.amount));businessSelectedMonth=month;saveLocal();closeModal();render();cloudSave()}
 function setBusinessIncome(k,v){state.business=state.business||{};state.business[k]=state.business[k]||{income:0};state.business[k].income=num(v);saveLocal();renderBusiness();cloudSave()}
 function toggleBusinessHousehold(){const yes=document.getElementById("buHousehold")?.value==="Yes";const wrap=document.getElementById("buHouseholdCategoryWrap");if(wrap)wrap.hidden=!yes}
