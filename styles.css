@@ -613,3 +613,23 @@ body.month-panel-focus-active main .view.active .month-panel.focused-month-panel
 body.month-panel-focus-active::after{display:none!important;content:none!important;}
 body.month-panel-focus-active main .view.active .month-panel.focused-month-panel .collapsible-head{position:relative!important;top:auto!important;background:var(--surface)!important;}
 .month-panel.focused-month-panel,.month-panel.focused-month-panel *{user-select:none;-webkit-user-select:none;}
+
+
+/* November interaction refinement: clean accordion taps, subtle date field, no fullscreen focus mode. */
+body.month-panel-focus-active{overflow:auto!important}
+body.month-panel-focus-active::after{display:none!important;content:none!important}
+body.month-panel-focus-active .topbar,body.month-panel-focus-active .tabs{display:flex!important;visibility:visible!important;filter:none!important;opacity:1!important;pointer-events:auto!important}
+body.month-panel-focus-active main .view,body.month-panel-focus-active main .view.active{display:block!important}
+body.month-panel-focus-active main .view.active .month-panel{display:block!important;visibility:visible!important;opacity:1!important;filter:none!important;pointer-events:auto!important}
+.month-panel .collapsible-head{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.month-panel .collapsible-head button{position:relative;z-index:1}
+main{touch-action:pan-y}
+.quick-topline{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,132px);gap:10px;align-items:end}
+.quick-date-label{display:flex!important;flex-direction:column;gap:4px!important;margin:0!important;color:var(--muted);font-size:11px!important;font-weight:700}
+.quick-date{height:42px!important;min-height:42px!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:7px 8px!important;border-radius:12px!important;background:#f8faf8!important;border:1px solid var(--line)!important;color:var(--ink)!important;font-size:12px!important;font-weight:650!important;text-align:center!important}
+.quick-date::-webkit-date-and-time-value{ text-align:center; }
+@media(max-width:760px){
+ .quick-topline{grid-template-columns:minmax(0,1fr) 116px!important;gap:8px!important}
+ .quick-date{height:38px!important;min-height:38px!important;font-size:11px!important;padding:5px 4px!important;border-radius:10px!important}
+ .quick-date-label{font-size:10px!important}
+}

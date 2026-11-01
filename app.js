@@ -185,13 +185,14 @@ function dailyExpenseMeta(x){const parts=[x.date||"",x.purpose||"",x.paymentMode
 function renderDailyExpenses(){
   const el=document.getElementById("dailyExpenseList");if(!el)return;
   const all=ensureDailyExpenses(currentMonth).slice().reverse();
-  const prevCategory=document.getElementById("dailyExpenseCategoryFilter")?.value||"All";
-  const prevPayment=document.getElementById("dailyExpensePaymentFilter")?.value||"All";
-  const prevPaidBy=document.getElementById("dailyExpensePaidByFilter")?.value||"All";
-  const prevDateFrom=document.getElementById("dailyExpenseDateFrom")?.value||"";
-  const prevDateTo=document.getElementById("dailyExpenseDateTo")?.value||"";
-  const prevAmountMin=document.getElementById("dailyExpenseAmountMin")?.value||"";
-  const prevAmountMax=document.getElementById("dailyExpenseAmountMax")?.value||"";
+  const filterState=window.dailyExpenseFilters||(window.dailyExpenseFilters={category:"All",payment:"All",paidBy:"All",dateFrom:"",dateTo:"",amountMin:"",amountMax:""});
+  const prevCategory=filterState.category;
+  const prevPayment=filterState.payment;
+  const prevPaidBy=filterState.paidBy;
+  const prevDateFrom=filterState.dateFrom;
+  const prevDateTo=filterState.dateTo;
+  const prevAmountMin=filterState.amountMin;
+  const prevAmountMax=filterState.amountMax;
   const sortMode=window.dailyExpenseSortMode||"date-desc";
   let rows=all.filter(x=>(prevCategory==="All"||String(x.category||"")===prevCategory)&&(prevPayment==="All"||String(x.paymentMode||"Not set")===prevPayment)&&(prevPaidBy==="All"||String(x.paidBy||"Not set")===prevPaidBy)&&(!prevDateFrom||String(x.date||"")>=prevDateFrom)&&(!prevDateTo||String(x.date||"")<=prevDateTo)&&(prevAmountMin===""||num(x.amount)>=num(prevAmountMin))&&(prevAmountMax===""||num(x.amount)<=num(prevAmountMax)));
   rows.sort((a,b)=>{if(sortMode.startsWith("date")){const c=String(a.date||"").localeCompare(String(b.date||""));return sortMode==="date-asc"?c:-c}if(sortMode.startsWith("amount")){const c=num(a.amount)-num(b.amount);return sortMode==="amount-asc"?c:-c}const field=sortMode==="payment-asc"?"paymentMode":"paidBy";return String(a[field]||"Not set").localeCompare(String(b[field]||"Not set"))||String(b.date||"").localeCompare(String(a.date||""))});
@@ -203,25 +204,27 @@ function renderDailyExpenses(){
   el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Fast entries are added to household actuals</span></div><b>${money(total)}</b></div>
   <div class="daily-toolbar"><button type="button" class="small daily-toolbar-btn" onclick="toggleDailyFilters()"><img src="filter.svg" alt="" class="toolbar-icon"> Filters ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length?`· ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length}`:""}</button><label class="daily-sort-control"><img src="sort.svg" alt="" class="toolbar-icon"><select id="dailyExpenseSort" aria-label="Sort expenses" onchange="setDailySort(this.value)"><option value="date-desc" ${sortMode==="date-desc"?"selected":""}>Date: newest</option><option value="date-asc" ${sortMode==="date-asc"?"selected":""}>Date: oldest</option><option value="amount-desc" ${sortMode==="amount-desc"?"selected":""}>Amount: high to low</option><option value="amount-asc" ${sortMode==="amount-asc"?"selected":""}>Amount: low to high</option><option value="payment-asc" ${sortMode==="payment-asc"?"selected":""}>Payment mode</option><option value="paidby-asc" ${sortMode==="paidby-asc"?"selected":""}>Paid by</option></select></label></div>
   <div class="daily-expense-filters" ${filtersOpen?"":"hidden"}>
-    <label>Category<select id="dailyExpenseCategoryFilter" onchange="renderDailyExpenses()"><option>All</option>${categoryOptions.map(x=>`<option ${x===prevCategory?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
-    <label>Payment<select id="dailyExpensePaymentFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPayment==="Cash"?"selected":""}>Cash</option><option ${prevPayment==="UPI"?"selected":""}>UPI</option><option ${prevPayment==="Card"?"selected":""}>Card</option><option ${prevPayment==="Not set"?"selected":""}>Not set</option></select></label>
-    <label>Paid by<select id="dailyExpensePaidByFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPaidBy==="Husband"?"selected":""}>Husband</option><option ${prevPaidBy==="Wife"?"selected":""}>Wife</option><option ${prevPaidBy==="Not set"?"selected":""}>Not set</option></select></label>
-    <label>From date<input id="dailyExpenseDateFrom" type="date" value="${esc(prevDateFrom)}" onchange="renderDailyExpenses()"></label>
-    <label>To date<input id="dailyExpenseDateTo" type="date" value="${esc(prevDateTo)}" onchange="renderDailyExpenses()"></label>
-    <label>Amount from<input id="dailyExpenseAmountMin" type="number" min="0" placeholder="Min ₹" value="${esc(prevAmountMin)}" onchange="renderDailyExpenses()"></label>
-    <label>Amount to<input id="dailyExpenseAmountMax" type="number" min="0" placeholder="Max ₹" value="${esc(prevAmountMax)}" onchange="renderDailyExpenses()"></label>
+    <label>Category<select id="dailyExpenseCategoryFilter" onchange="setDailyFilter('category',this.value)"><option>All</option>${categoryOptions.map(x=>`<option ${x===prevCategory?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
+    <label>Payment<select id="dailyExpensePaymentFilter" onchange="setDailyFilter('payment',this.value)"><option>All</option><option ${prevPayment==="Cash"?"selected":""}>Cash</option><option ${prevPayment==="UPI"?"selected":""}>UPI</option><option ${prevPayment==="Card"?"selected":""}>Card</option><option ${prevPayment==="Not set"?"selected":""}>Not set</option></select></label>
+    <label>Paid by<select id="dailyExpensePaidByFilter" onchange="setDailyFilter('paidBy',this.value)"><option>All</option><option ${prevPaidBy==="Husband"?"selected":""}>Husband</option><option ${prevPaidBy==="Wife"?"selected":""}>Wife</option><option ${prevPaidBy==="Not set"?"selected":""}>Not set</option></select></label>
+    <label>From date<input id="dailyExpenseDateFrom" type="date" value="${esc(prevDateFrom)}" onchange="setDailyFilter('dateFrom',this.value)"></label>
+    <label>To date<input id="dailyExpenseDateTo" type="date" value="${esc(prevDateTo)}" onchange="setDailyFilter('dateTo',this.value)"></label>
+    <label>Amount from<input id="dailyExpenseAmountMin" type="number" min="0" placeholder="Min ₹" value="${esc(prevAmountMin)}" oninput="setDailyFilter('amountMin',this.value)"></label>
+    <label>Amount to<input id="dailyExpenseAmountMax" type="number" min="0" placeholder="Max ₹" value="${esc(prevAmountMax)}" oninput="setDailyFilter('amountMax',this.value)"></label>
     <button type="button" class="small" onclick="clearDailyFilters()">Clear filters</button>
   </div>
   ${rows.length?`<div class="daily-expense-list">${rows.map(x=>`<div class="daily-expense-row"><div><b>${esc(x.category)}</b><small>${esc(dailyExpenseMeta(x))}</small></div><strong>${money(x.amount)}</strong><button class="edit-icon" title="Edit expense" onclick="editDailyExpense('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete expense" onclick="deleteDailyExpense('${esc(x.id)}')">×</button></div>`).join("")}</div>`:`<div class="empty">No daily expenses for these filters.</div>`}`;
+}
+function setDailyFilter(key,value){
+  const f=window.dailyExpenseFilters||(window.dailyExpenseFilters={category:"All",payment:"All",paidBy:"All",dateFrom:"",dateTo:"",amountMin:"",amountMax:""});
+  f[key]=value;
+  renderDailyExpenses();
 }
 function toggleDailyFilters(){window.dailyFiltersOpen=!window.dailyFiltersOpen;renderDailyExpenses()}
 function setDailySort(value){window.dailyExpenseSortMode=value;renderDailyExpenses()}
 function cycleDailySort(){const modes=["date-desc","date-asc","amount-desc","amount-asc","payment-asc","paidby-asc"];window.dailyExpenseSortMode=modes[(modes.indexOf(window.dailyExpenseSortMode||"date-desc")+1)%modes.length];renderDailyExpenses()}
 function clearDailyFilters(){
-  // Clear the live controls before re-rendering; otherwise renderDailyExpenses
-  // reads the old DOM values and immediately reapplies the filters.
-  const ids=["dailyExpenseCategoryFilter","dailyExpensePaymentFilter","dailyExpensePaidByFilter","dailyExpenseDateFrom","dailyExpenseDateTo","dailyExpenseAmountMin","dailyExpenseAmountMax"];
-  ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value=(id==="dailyExpenseCategoryFilter"||id==="dailyExpensePaymentFilter"||id==="dailyExpensePaidByFilter")?"All":""});
+  window.dailyExpenseFilters={category:"All",payment:"All",paidBy:"All",dateFrom:"",dateTo:"",amountMin:"",amountMax:""};
   window.dailyExpenseSortMode="date-desc";
   window.dailyFiltersOpen=false;
   renderDailyExpenses();
@@ -287,6 +290,14 @@ function renderSelects(){
     input.value=value;
   }
 }
+
+function bindSwipeNavigation(){
+  const main=document.querySelector("main");if(!main||main.dataset.swipeBound)return;main.dataset.swipeBound="1";
+  const order=["dashboard","month","business","parents","yearly"];let sx=0,sy=0,started=false;
+  main.addEventListener("touchstart",e=>{const t=e.touches?.[0];if(!t)return;if(e.target.closest("input,select,textarea,button,a,.table-wrap,.daily-expense-list,.tabs")){started=false;return;}sx=t.clientX;sy=t.clientY;started=true;},{passive:true});
+  main.addEventListener("touchend",e=>{if(!started)return;started=false;const t=e.changedTouches?.[0];if(!t)return;const dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.25)return;const active=document.querySelector(".view.active")?.id;const i=order.indexOf(active);if(i<0)return;const next=order[Math.max(0,Math.min(order.length-1,i+(dx<0?1:-1)))];if(next!==active)openView(next);},{passive:true});
+}
+
 function openView(v){clearFocusedMonthPanel();document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===v));render()}
 function render(){renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly();setSaveState()}
 // If the app remains open over midnight on the last day of a month, switch to the
@@ -382,17 +393,18 @@ function toggleFocusedMonthPanel(panel){
 }
 function clearFocusedMonthPanel(){if(focusedMonthPanel&&focusPreviousOpenState){monthPanelOpen[focusPreviousOpenState.key]=focusPreviousOpenState.wasOpen;syncMonthPanelOpenState(focusPreviousOpenState.key)}document.querySelectorAll(".month-panel.focused-month-panel").forEach(x=>x.classList.remove("focused-month-panel","focus-entering"));focusPreviousOpenState=null;focusedMonthPanel=null;document.body.classList.remove("month-panel-focus-active")}
 
-function bindSectionLongPress(){
-  document.querySelectorAll(".month-panel").forEach(panel=>{
-    if(panel.dataset.longpressBound)return;
-    const head=panel.querySelector(".collapsible-head[data-panel-key]");if(!head)return;
-    panel.dataset.longpressBound="1";let timer=null;let fired=false;
-    const start=e=>{if(!head.contains(e.target)||e.target.closest("button,input,select,textarea"))return;fired=false;timer=setTimeout(()=>{fired=true;toggleFocusedMonthPanel(panel)},550)};
-    const clear=()=>{if(timer){clearTimeout(timer);timer=null}};
-    panel.addEventListener("touchstart",start,{passive:true});panel.addEventListener("touchmove",clear,{passive:true});panel.addEventListener("touchend",clear);panel.addEventListener("touchcancel",clear);panel.addEventListener("mousedown",start);panel.addEventListener("mouseup",clear);panel.addEventListener("mouseleave",clear);
-    panel.addEventListener("click",e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false}},true);
+function bindMonthHeaderTaps(){
+  document.querySelectorAll("#month .month-panel .collapsible-head[data-panel-key]").forEach(head=>{
+    if(head.dataset.tapToggleBound)return;
+    head.dataset.tapToggleBound="1";
+    head.addEventListener("click",e=>{
+      if(e.target.closest("button,input,select,textarea,a"))return;
+      const key=head.dataset.panelKey;
+      if(key)toggleMonthPanel(key);
+    });
   });
 }
+function bindSectionLongPress(){ /* intentionally disabled: Monthly uses simple tap-to-expand/collapse */ }
 
 function renderMonth(){
   normalizeState();
@@ -408,7 +420,7 @@ function renderMonth(){
   set("monthPanelContent-daily",`<div id="dailyExpenseList"></div>`);
   renderDailyExpenses();
   Object.keys(monthPanelOpen).forEach(k=>{const content=document.getElementById("monthPanelContent-"+k),btn=document.getElementById("monthPanelToggle-"+k),summary=document.getElementById("monthSummary-"+k);if(content)content.hidden=!monthPanelOpen[k];if(btn){btn.textContent=monthPanelOpen[k]?"⌃":"⌄";btn.setAttribute("aria-expanded",String(!!monthPanelOpen[k]));}if(summary)summary.textContent=sectionSummary(k,d,c);});
-  bindSectionLongPress();
+  bindMonthHeaderTaps();
 }
 function toggleMonthPanel(key){monthPanelOpen[key]=!monthPanelOpen[key];renderMonth()}
 function tableFixed(d){const due=d.fixed.reduce((a,x)=>a+num(x.amount),0),paid=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);if(!monthPanelOpen.fixed)return `<div class="fixed-collapsed-summary"><span>${d.fixed.length} fixed expenses</span><b>${money(paid)} paid · ${money(Math.max(0,due-paid))} pending</b></div>`;return `<div class="table-wrap"><table class="finance-table fixed-table"><thead><tr><th>Expense</th><th>Amount</th><th>Paid</th><th><button class="add-icon" title="Add fixed expense" onclick="addFixedRow()">+</button></th></tr></thead><tbody>${d.fixed.map((x,i)=>`<tr class="${x.paid==="Yes"?"paid-row":""}"><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setFixedName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.amount)}" onchange="setFixedAmount(${i},this.value)"></td><td><select onchange="setFixed(${i},this.value)"><option ${x.paid==="No"?"selected":""}>No</option><option ${x.paid==="Yes"?"selected":""}>Yes</option></select></td><td><button class="delete-icon" title="Delete expense" onclick="deleteFixedRow(${i})">×</button></td></tr>`).join("")}</tbody></table></div>`}
@@ -657,6 +669,7 @@ document.getElementById("yearSelect").addEventListener("change",renderYearly);
 document.addEventListener("click",e=>{if(document.body.classList.contains("month-panel-focus-active")&&!e.target.closest(".month-panel")&&!e.target.closest(".tabs"))clearFocusedMonthPanel()});
 document.addEventListener("change",e=>{if(e.target?.id==="yourIncome"){state.months[currentMonth].income.your=num(e.target.value);saveLocal();renderDashboard();cloudSave()} if(e.target?.id==="husbandIncome"){state.months[currentMonth].income.husband=num(e.target.value);saveLocal();renderDashboard();cloudSave()}});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
+bindSwipeNavigation();
 document.getElementById("syncBtn").addEventListener("click",openAuth);
 document.getElementById("resetBtn").addEventListener("click",()=>{if(confirm("Reset this browser to the original Excel-imported data? This does not delete cloud data.")){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA);currentMonth="October 2026";render()}});
 // Poll lightly while open, and re-check immediately when returning to the app/tab.
