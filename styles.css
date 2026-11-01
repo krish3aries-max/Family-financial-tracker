@@ -427,3 +427,22 @@ body.month-panel-focus-active main .month-panel.focused-month-panel{filter:none!
  .business-earning-entry>div:first-child>b{font-size:13px}
  .business-earning-actions button{width:30px!important;height:30px!important;min-width:30px!important;flex-basis:30px!important}
 }
+
+
+/* November 2026 usability refinements */
+.topbar{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 0 10px;margin-top:-2px}
+.tabs{top:76px}
+.top-add-expense{white-space:nowrap;min-height:40px}
+.daily-expense-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+.daily-expense-filters input{width:100%;min-width:0;box-sizing:border-box;padding:8px 9px;font-size:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit}
+.fixed-source-prompt{display:flex;flex-direction:column;gap:10px}
+.fixed-source-prompt .modal-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+@media(max-width:620px){
+ .topbar{gap:8px;align-items:center}
+ .topbar h1{font-size:21px}
+ .top-actions{gap:5px}
+ .top-actions button{padding:8px 9px;font-size:12px;min-height:38px}
+ .top-add-expense{font-size:11px!important;padding:8px!important}
+ .tabs{top:62px}
+ .daily-expense-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

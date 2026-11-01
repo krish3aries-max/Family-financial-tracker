@@ -11,6 +11,8 @@ let businessDrillOpen={earnings:false,used:false,left:false,month:false};
 let businessYearOpen={} ;
 let focusedMonthPanel=null;
 let startupPromptShown=false;
+// Tracks the real calendar month separately from the user's manual month selection.
+let lastObservedCalendarMonth=todayISO().slice(0,7);
 
 function money(n){return new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(Number(n)||0)}
 function num(v){return Number(v)||0}
@@ -120,7 +122,7 @@ function showQuickExpenseEntry(dateValue=todayISO(), amountValue=""){
   const unique=[...new Set(categories)];
   if(!unique.length)unique.push("Other");
   document.getElementById("modalTitle").textContent="Add expense";
-  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><label class="quick-purpose-label">Purpose <span>(optional)</span><input id="quickPurpose" class="quick-purpose" type="text" maxlength="80" placeholder="e.g. weekly grocery shopping"></label><label>Was this amount used from business funds?<select id="quickBusinessUse"><option value="No" selected>No</option><option value="Yes">Yes</option></select></label><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><label class="quick-purpose-label">Purpose <span>(optional)</span><input id="quickPurpose" class="quick-purpose" type="text" maxlength="80" placeholder="e.g. weekly grocery shopping"></label><label>Payment mode<select id="quickPaymentMode"><option>UPI</option><option>Cash</option><option>Card</option><option>Not set</option></select></label><label>Paid by<select id="quickPaidBy"><option>Wife</option><option>Husband</option><option>Not set</option></select></label><label>Was this amount used from business funds?<select id="quickBusinessUse"><option value="No" selected>No</option><option value="Yes">Yes</option></select></label><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
   setTimeout(()=>document.getElementById("quickAmount")?.focus(),50);
   document.getElementById("quickAmount")?.addEventListener("keydown",e=>{if(e.key==="Enter")saveQuickExpense()});
 }
@@ -149,7 +151,7 @@ function saveQuickExpense(){
     businessUseId=`bu-${dailyId}`;
     state.businessUses.push({id:businessUseId,date,month:expenseMonth,howUsed:purpose||selected,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:selected,linkedDailyExpenseId:dailyId});
   }
-  ensureDailyExpenses(expenseMonth).push({id:dailyId,date,amount,category:selected,purpose,paymentMode:"Not set",paidBy:"Not set",...(businessUseId?{businessUseId,source:"Business"}:{})});
+  ensureDailyExpenses(expenseMonth).push({id:dailyId,date,amount,category:selected,purpose,paymentMode:document.getElementById("quickPaymentMode")?.value||"Not set",paidBy:document.getElementById("quickPaidBy")?.value||"Not set",...(businessUseId?{businessUseId,source:"Business"}:{})});
   currentMonth=expenseMonth;
   saveLocal();cloudSave();render();askForMoreExpenses()
 }
@@ -185,7 +187,11 @@ function renderDailyExpenses(){
   const prevCategory=document.getElementById("dailyExpenseCategoryFilter")?.value||"All";
   const prevPayment=document.getElementById("dailyExpensePaymentFilter")?.value||"All";
   const prevPaidBy=document.getElementById("dailyExpensePaidByFilter")?.value||"All";
-  const rows=all.filter(x=>(prevCategory==="All"||String(x.category||"")===prevCategory)&&(prevPayment==="All"||String(x.paymentMode||"Not set")===prevPayment)&&(prevPaidBy==="All"||String(x.paidBy||"Not set")===prevPaidBy));
+  const prevDateFrom=document.getElementById("dailyExpenseDateFrom")?.value||"";
+  const prevDateTo=document.getElementById("dailyExpenseDateTo")?.value||"";
+  const prevAmountMin=document.getElementById("dailyExpenseAmountMin")?.value||"";
+  const prevAmountMax=document.getElementById("dailyExpenseAmountMax")?.value||"";
+  const rows=all.filter(x=>(prevCategory==="All"||String(x.category||"")===prevCategory)&&(prevPayment==="All"||String(x.paymentMode||"Not set")===prevPayment)&&(prevPaidBy==="All"||String(x.paidBy||"Not set")===prevPaidBy)&&(!prevDateFrom||String(x.date||"")>=prevDateFrom)&&(!prevDateTo||String(x.date||"")<=prevDateTo)&&(prevAmountMin===""||num(x.amount)>=num(prevAmountMin))&&(prevAmountMax===""||num(x.amount)<=num(prevAmountMax)));
   const total=rows.reduce((a,x)=>a+num(x.amount),0);
   const d=state.months[currentMonth]||{};
   const categoryOptions=[...new Set([...(d.householdExpenses||[]).map(x=>String(x.name||"").trim()),...all.map(x=>String(x.category||"").trim())].filter(Boolean))];
@@ -194,6 +200,10 @@ function renderDailyExpenses(){
     <label>Category<select id="dailyExpenseCategoryFilter" onchange="renderDailyExpenses()"><option>All</option>${categoryOptions.map(x=>`<option ${x===prevCategory?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
     <label>Payment<select id="dailyExpensePaymentFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPayment==="Cash"?"selected":""}>Cash</option><option ${prevPayment==="UPI"?"selected":""}>UPI</option><option ${prevPayment==="Card"?"selected":""}>Card</option><option ${prevPayment==="Not set"?"selected":""}>Not set</option></select></label>
     <label>Paid by<select id="dailyExpensePaidByFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPaidBy==="Husband"?"selected":""}>Husband</option><option ${prevPaidBy==="Wife"?"selected":""}>Wife</option><option ${prevPaidBy==="Not set"?"selected":""}>Not set</option></select></label>
+    <label>From date<input id="dailyExpenseDateFrom" type="date" value="${esc(prevDateFrom)}" onchange="renderDailyExpenses()"></label>
+    <label>To date<input id="dailyExpenseDateTo" type="date" value="${esc(prevDateTo)}" onchange="renderDailyExpenses()"></label>
+    <label>Amount from<input id="dailyExpenseAmountMin" type="number" min="0" placeholder="Min ₹" value="${esc(prevAmountMin)}" onchange="renderDailyExpenses()"></label>
+    <label>Amount to<input id="dailyExpenseAmountMax" type="number" min="0" placeholder="Max ₹" value="${esc(prevAmountMax)}" onchange="renderDailyExpenses()"></label>
   </div>
   ${rows.length?`<div class="daily-expense-list">${rows.map(x=>`<div class="daily-expense-row"><div><b>${esc(x.category)}</b><small>${esc(dailyExpenseMeta(x))}</small></div><strong>${money(x.amount)}</strong><button class="edit-icon" title="Edit expense" onclick="editDailyExpense('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete expense" onclick="deleteDailyExpense('${esc(x.id)}')">×</button></div>`).join("")}</div>`:`<div class="empty">No daily expenses for these filters.</div>`}`;
 }
@@ -238,10 +248,11 @@ function normalizeDailyMetadata(){
   });
   state._dailyMetadataMigrated=true;
 }
-function calc(m){normalizeMonth(m);normalizeDailyMetadata();const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedDue=d.fixed.reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes").reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const receivableGiven=ensureReceivableExpenses(m).reduce((a,x)=>a+num(x.amount),0); const receivablePending=receivableTotal(m); const availableFund=income-fixed-cards-householdActual-receivableGiven;const monthlyPosition=income-fixedDue-cardsDue-householdBudget-receivableGiven;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,receivableGiven,receivablePending,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdActual+receivableGiven}}
+function businessFixedPaid(m){const d=state.months?.[m];return (d?.fixed||[]).filter(x=>x.paid==="Yes"&&x.paidFromBusiness===true).reduce((a,x)=>a+num(x.amount),0)}
+function calc(m){normalizeMonth(m);normalizeDailyMetadata();const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedBusiness=businessFixedPaid(m);const fixedDue=d.fixed.filter(x=>x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes"&&x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const receivableGiven=ensureReceivableExpenses(m).reduce((a,x)=>a+num(x.amount),0); const receivablePending=receivableTotal(m); const availableFund=income-fixed-cards-householdActual-receivableGiven;const monthlyPosition=income-fixedDue-cardsDue-householdBudget-receivableGiven;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedBusiness,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,receivableGiven,receivablePending,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdActual+receivableGiven}}
 function saveLocal(){localStorage.setItem(LS,JSON.stringify(state));setSaveState()}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LS));if(x&&x.months&&x.months["October 2026"])state=x}catch(e){}}
-function setSaveState(){const el=document.getElementById("saveState");if(el)el.textContent=cloud?"Synced to cloud":"Saved on this device";const b=document.getElementById("syncBtn");if(b)b.textContent=cloud?"Cloud synced":"Cloud login"}
+function setSaveState(){const el=document.getElementById("saveState");if(el)el.textContent=cloud?"Synced to cloud":"Saved on this device";const b=document.getElementById("syncBtn");if(b)b.textContent="Login"}
 function renderSelects(){
   const value=monthLabelToKey(currentMonth);
   for(const id of ["dashMonth","monthSelect"]){
@@ -259,6 +270,22 @@ function renderSelects(){
 }
 function openView(v){clearFocusedMonthPanel();document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.view===v));document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.id===v));render()}
 function render(){renderSelects();renderDashboard();renderMonth();renderBusiness();renderParents();renderYearly();setSaveState()}
+// If the app remains open over midnight on the last day of a month, switch to the
+// new month as soon as the calendar rolls over. Also catches up after the app resumes.
+function checkCalendarMonth(){
+  const actualKey=todayISO().slice(0,7);
+  if(actualKey===lastObservedCalendarMonth)return;
+  const previousKey=lastObservedCalendarMonth;
+  lastObservedCalendarMonth=actualKey;
+  const previousLabel=monthKeyToLabel(previousKey);
+  const actualLabel=monthKeyToLabel(actualKey);
+  ensureMonth(actualLabel);
+  if(businessSelectedMonth===previousLabel)businessSelectedMonth=actualLabel;
+  currentMonth=actualLabel;
+  saveLocal();
+  render();
+  cloudSave();
+}
 function renderDashboard(){
   const c=calc(currentMonth),d=state.months[currentMonth];
   renderQuickExpense();
@@ -341,7 +368,7 @@ function bindSectionLongPress(){
     if(panel.dataset.longpressBound)return;
     const head=panel.querySelector(".collapsible-head[data-panel-key]");if(!head)return;
     panel.dataset.longpressBound="1";let timer=null;let fired=false;
-    const start=e=>{if(e.target.closest("button,input,select,textarea"))return;fired=false;timer=setTimeout(()=>{fired=true;const key=head.dataset.panelKey;const c=calc(currentMonth);sectionPeek(key,state.months[currentMonth],c)},550)};
+    const start=e=>{if(e.target.closest("button,input,select,textarea"))return;fired=false;timer=setTimeout(()=>{fired=true;toggleFocusedMonthPanel(panel)},550)};
     const clear=()=>{if(timer){clearTimeout(timer);timer=null}};
     panel.addEventListener("touchstart",start,{passive:true});panel.addEventListener("touchmove",clear,{passive:true});panel.addEventListener("touchend",clear);panel.addEventListener("touchcancel",clear);panel.addEventListener("mousedown",start);panel.addEventListener("mouseup",clear);panel.addEventListener("mouseleave",clear);
     panel.addEventListener("click",e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false}},true);
@@ -378,7 +405,8 @@ function tableHousehold(d,c){return `<div class="table-wrap"><table class="finan
 function tableSavings(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table savings-table"><thead><tr><th>Saving goal</th><th>Planned</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add planned saving" onclick="addSavingsRow()">+</button></th></tr></thead><tbody>${d.plannedSavings.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setSavingsName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setSavingsPlanned(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setSavingsActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete planned saving" onclick="deleteSavingsRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.plannedSavings)}</th><th class="money">${money(c.actualSavings)}</th><th class="money">${money(c.plannedSavings-c.actualSavings)}</th><th></th></tr></tfoot></table></div>`}
 
 function syncMummyLoanParent(month){return}
-function setFixed(i,v){const d=state.months[currentMonth];const x=d.fixed[i];x.paid=v;if(String(x.name||"").trim().toLowerCase()==="mummy loan"&&v!=="Yes"&&state.mummyLoanReceived)delete state.mummyLoanReceived[currentMonth];saveLocal();render();cloudSave()}
+function setFixed(i,v){const d=state.months[currentMonth];const x=d.fixed[i];if(v==="Yes"){document.getElementById("modalTitle").textContent="Payment source";document.getElementById("modalBody").innerHTML=`<div class="fixed-source-prompt"><p>Was <b>${esc(x.name)}</b> paid from business funds?</p><p class="muted">Choose where this payment should be deducted from.</p><div class="modal-actions"><button class="small" onclick="closeModal();render()">Cancel</button><button class="small" onclick="confirmFixedPayment(${i},false)">Personal funds</button><button class="primary small" onclick="confirmFixedPayment(${i},true)">Business funds</button></div></div>`;document.getElementById("modal").classList.remove("hidden");return;}x.paid="No";x.paidFromBusiness=false;if(String(x.name||"").trim().toLowerCase()==="mummy loan"&&state.mummyLoanReceived)delete state.mummyLoanReceived[currentMonth];saveLocal();render();cloudSave()}
+function confirmFixedPayment(i,fromBusiness){const d=state.months[currentMonth],x=d?.fixed?.[i];if(!x)return;x.paid="Yes";x.paidFromBusiness=!!fromBusiness;saveLocal();closeModal();render();cloudSave()}
 function setFixedName(i,v){const d=state.months[currentMonth];d.fixed[i].name=v;saveLocal();render();cloudSave()}
 function setFixedAmount(i,v){const d=state.months[currentMonth];d.fixed[i].amount=num(v);saveLocal();render();cloudSave()}
 function deleteFixedRow(i){if(!confirm("Delete this fixed expense?"))return;const d=state.months[currentMonth];d.fixed.splice(i,1);saveLocal();render();cloudSave()}
@@ -420,9 +448,9 @@ function renderBusiness(){
   state.business=state.business||{};state.businessUses=state.businessUses||[];
   const month=businessSelectedMonth||currentMonth;ensureMonth(month);
   const allEarnings=Object.values(state.business).reduce((a,x)=>a+num(x?.income),0);
-  const allUsed=state.businessUses.reduce((a,x)=>a+num(x.amount),0);
+  const allUsed=state.businessUses.reduce((a,x)=>a+num(x.amount),0)+Object.keys(state.months||{}).reduce((a,m)=>a+businessFixedPaid(m),0);
   const monthUses=state.businessUses.filter(x=>x.month===month&&(x.amount||x.howUsed));
-  const monthIncome=num(state.business[month]?.income),monthUsed=monthUses.reduce((a,x)=>a+num(x.amount),0);
+  const monthIncome=num(state.business[month]?.income),monthUsed=monthUses.reduce((a,x)=>a+num(x.amount),0)+businessFixedPaid(month);
   const allLeft=allEarnings-allUsed;
   const maxKey=monthLabelToKey(currentMonth)||todayISO().slice(0,7);
   const years=[...new Set(businessMonths().map(monthLabelToKey).filter(k=>k&&k<=maxKey).map(k=>k.slice(0,4)))].sort();
@@ -431,13 +459,13 @@ function renderBusiness(){
     return `<div class="business-drill">${years.map(y=>{
       const lastMonth=Number(y)<Number(maxKey.slice(0,4))?12:Number(y)===Number(maxKey.slice(0,4))?Number(maxKey.slice(5,7)):0;
       const ym=Array.from({length:lastMonth},(_,i)=>monthKeyToLabel(`${y}-${String(i+1).padStart(2,"0")}`));
-      const val=m=>kind==='earnings'?num(state.business[m]?.income):kind==='used'?state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0):num(state.business[m]?.income)-state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0);
+      const val=m=>kind==='earnings'?num(state.business[m]?.income):kind==='used'?state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0)+businessFixedPaid(m):num(state.business[m]?.income)-state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0)-businessFixedPaid(m);
       const total=ym.reduce((a,m)=>a+val(m),0);
       return `<div class="business-drill-year"><button type="button" onclick="toggleBusinessYear('${kind}','${y}')"><b>${y}</b><strong>${money(total)}</strong><span>${businessYearOpen[kind+'-'+y]?'−':'+'}</span></button>${businessYearOpen[kind+'-'+y]?ym.map(m=>`<div class="business-drill-month"><span>${esc(m)}</span><b>${money(val(m))}</b>${kind==='earnings'?`<button type="button" class="edit-icon business-month-edit" title="Edit ${esc(m)} earnings" onclick="editBusinessMonthEarnings('${esc(m)}')">✎</button>`:''}</div>`).join('')||'<div class="empty">No entries</div>':''}</div>`;
     }).join('')||'<div class="empty">No recorded entries yet.</div>'}</div>`;
   };
   document.getElementById("businessTable").innerHTML=`<div class="business-kpis business-kpis-top"><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('earnings')"><span>All-time earnings</span><b>${money(allEarnings)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('used')"><span>All-time used</span><b>${money(allUsed)}</b></button><button type="button" class="business-kpi business-kpi-button" onclick="toggleBusinessDrill('left')"><span>All-time left</span><b>${money(allLeft)}</b></button></div>${drillHtml('earnings')}${drillHtml('used')}${drillHtml('left')}<div class="business-overview-head"><div class="business-month-control"><label for="businessMonth">Selected month</label><input id="businessMonth" class="month-picker business-month-picker" type="month" min="2020-01" max="${esc(maxKey)}" value="${esc(monthLabelToKey(month))}" title="Select business month"></div><button class="primary small" onclick="addBusinessEarnings()">+ Add earnings</button></div><button type="button" class="business-month-summary ${businessDrillOpen.month?'is-open':''}" onclick="toggleBusinessDrill('month')" aria-expanded="${!!businessDrillOpen.month}"><b>${esc(month)}</b><span>Earnings ${money(monthIncome)} · Used ${money(monthUsed)} · Left ${money(monthIncome-monthUsed)}</span><span class="business-summary-chevron">${businessDrillOpen.month?'⌃':'⌄'}</span></button>${businessDrillOpen.month?`<div class="business-month-detail business-earnings-detail">${renderBusinessEarningEntries(month,monthIncome)}</div>`:''}`;
-  document.getElementById("businessUses").innerHTML=monthUses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
+  const businessFixedRows=(state.months[month]?.fixed||[]).filter(x=>x.paid==="Yes"&&x.paidFromBusiness===true).map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.name)}</b> — ${money(x.amount)} <span class="muted">· Fixed expense paid from business</span></div></div>`).join("");document.getElementById("businessUses").innerHTML=businessFixedRows+monthUses.map(x=>`<div class="notice business-use-row"><div class="business-use-text"><b>${esc(x.howUsed||"Business use")}</b> — ${money(x.amount)} ${x.householdUse?`<span class="muted">· Household: ${esc(x.householdCategory||"—")}</span>`:""} ${x.remarks?`<span class="muted">· ${esc(x.remarks)}</span>`:""}</div><div class="business-use-actions"><button class="edit-icon" title="Edit business use" onclick="editBusinessUse('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete business use" onclick="deleteBusinessUse('${esc(x.id)}')">×</button></div></div>`).join("")||`<div class="empty">No business usage for ${esc(month)}.</div>`;
   const bm=document.getElementById("businessMonth");if(bm)bm.onchange=()=>{const label=monthKeyToLabel(bm.value);if(!label)return;businessSelectedMonth=label;ensureMonth(label);renderBusiness();cloudSave()};
 }
 function toggleBusinessDrill(kind){businessDrillOpen[kind]=!businessDrillOpen[kind];renderBusiness()}
@@ -607,19 +635,19 @@ function signOutCloud(){localStorage.removeItem(SESSION_KEY);session=null;cloud=
 
 document.addEventListener("change",e=>{if(e.target?.id!=="dashMonth"&&e.target?.id!=="monthSelect")return;const label=monthKeyToLabel(e.target.value);if(!label)return;ensureMonth(label);currentMonth=label;saveLocal();render();cloudSave()});
 document.getElementById("yearSelect").addEventListener("change",renderYearly);
-document.addEventListener("click",e=>{
-  const panel=e.target.closest(".month-panel");
-  if(document.body.classList.contains("month-panel-focus-active")&&!panel&&!e.target.closest(".tabs")){clearFocusedMonthPanel();return;}
-  const head=e.target.closest(".collapsible-head[data-panel-key]");
-  if(!head||e.target.closest("button,input,select,a"))return;
-  toggleFocusedMonthPanel(head.closest(".month-panel"));
-});
+document.addEventListener("click",e=>{if(document.body.classList.contains("month-panel-focus-active")&&!e.target.closest(".month-panel")&&!e.target.closest(".tabs"))clearFocusedMonthPanel()});
 document.addEventListener("change",e=>{if(e.target?.id==="yourIncome"){state.months[currentMonth].income.your=num(e.target.value);saveLocal();renderDashboard();cloudSave()} if(e.target?.id==="husbandIncome"){state.months[currentMonth].income.husband=num(e.target.value);saveLocal();renderDashboard();cloudSave()}});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>openView(b.dataset.view)));
 document.getElementById("syncBtn").addEventListener("click",openAuth);
 document.getElementById("resetBtn").addEventListener("click",()=>{if(confirm("Reset this browser to the original Excel-imported data? This does not delete cloud data.")){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA);currentMonth="October 2026";render()}});
+// Poll lightly while open, and re-check immediately when returning to the app/tab.
+setInterval(checkCalendarMonth,30000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkCalendarMonth()});
+window.addEventListener("focus",checkCalendarMonth);
+
 loadLocal();
 normalizeState();
+currentMonth=monthKeyToLabel(todayISO().slice(0,7));ensureMonth(currentMonth);businessSelectedMonth=currentMonth;
 Object.keys(state.months||{}).forEach(ensureDailyExpenses);
 
 if(!state?.months?.["October 2026"]){localStorage.removeItem(LS);state=structuredClone(window.INITIAL_DATA)}
