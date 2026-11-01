@@ -566,3 +566,50 @@ body.month-panel-focus-active::after{display:none!important;content:none!importa
   padding-right:30px!important;
 }
 .daily-sort-control select{background-position:right 4px center;padding-right:22px!important}
+
+
+/* Final compact iPhone expense modal and stable filters/focus */
+@media(max-width:760px){
+  .modal{align-items:center;padding:8px;}
+  .modal-card{width:100%;max-width:430px;max-height:calc(100dvh - 16px);padding:13px 14px;border-radius:18px;overflow-y:auto;}
+  .modal-head{margin-bottom:4px;}
+  .modal-head h3{font-size:17px;}
+  .quick-entry{gap:6px!important;}
+  .quick-topline{grid-template-columns:minmax(0,1fr) 94px!important;gap:7px!important;align-items:end;}
+  .quick-amount{min-height:38px!important;height:38px!important;font-size:18px!important;padding:6px 8px!important;margin-top:3px!important;}
+  .quick-date-label{font-size:10px!important;}
+  .quick-date{height:38px!important;min-height:38px!important;font-size:10px!important;padding:4px 3px!important;margin-top:3px!important;}
+  .quick-category-label{font-size:11px;margin-top:0;}
+  .quick-categories{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;}
+  .quick-category{min-height:32px!important;padding:6px 4px!important;font-size:10px!important;line-height:1.15;border-radius:9px;}
+  .quick-purpose-label{display:grid!important;grid-template-columns:auto 1fr;align-items:center;gap:4px 5px!important;font-size:10px!important;}
+  .quick-purpose-label input{grid-column:1/-1;flex:none!important;width:100%;height:31px!important;min-height:31px!important;padding:5px 8px!important;font-size:12px!important;margin-top:0!important;}
+  .quick-choice-group{gap:3px!important;}
+  .quick-choice-title{font-size:10px!important;}
+  .quick-choice{min-height:32px!important;padding:5px 3px!important;font-size:11px!important;}
+  .quick-entry>label:not(.quick-amount-label):not(.quick-date-label){gap:3px!important;font-size:10px!important;}
+  .quick-entry #quickBusinessUse{height:32px!important;min-height:32px!important;padding:4px 8px!important;font-size:12px!important;}
+  .quick-save{min-height:38px!important;padding:7px!important;font-size:13px!important;}
+  .quick-hint{font-size:9px!important;margin-top:0!important;}
+  .daily-toolbar{justify-content:flex-end!important;}
+  .daily-expense-filters input[type=date]{font-size:12px!important;}
+}
+/* Use one consistent full-width column for Business page sections and KPI tiles. */
+#businessTable{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important;width:100%!important;min-width:0!important;}
+#businessTable>*{width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important;align-self:stretch!important;}
+.business-kpis{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;width:100%!important;gap:8px!important;}
+.business-kpi{width:100%!important;min-width:0!important;max-width:none!important;box-sizing:border-box!important;}
+.business-overview-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:end!important;width:100%!important;gap:8px!important;}
+.business-month-control,.business-month-picker{width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important;}
+.business-month-summary{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center!important;width:100%!important;box-sizing:border-box!important;}
+.business-drill,.business-month-detail,.business-earnings-detail{width:100%!important;max-width:100%!important;box-sizing:border-box!important;}
+@media(max-width:760px){.business-kpis{gap:5px!important}.business-kpi{padding:8px 6px!important}.business-kpi span{font-size:8px!important}.business-kpi b{font-size:12px!important}.business-overview-head{grid-template-columns:minmax(0,1fr) auto!important}.business-overview-head>.primary{width:auto!important;max-width:110px!important;white-space:normal!important;font-size:10px!important;padding:7px 6px!important}}
+/* Reliable isolated long-press focus: hide sibling sections but keep the selected panel in flow. */
+body.month-panel-focus-active{overflow:auto!important;background:var(--bg)!important;}
+body.month-panel-focus-active .topbar,body.month-panel-focus-active .tabs{display:none!important;}
+body.month-panel-focus-active main .view:not(.active){display:none!important;}
+body.month-panel-focus-active main .view.active .month-panel:not(.focused-month-panel){display:none!important;}
+body.month-panel-focus-active main .view.active .month-panel.focused-month-panel{display:block!important;position:relative!important;inset:auto!important;width:100%!important;max-width:100%!important;max-height:none!important;min-height:65vh!important;margin:8px 0!important;padding:14px!important;overflow:visible!important;visibility:visible!important;opacity:1!important;filter:none!important;transform:none!important;background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line)!important;border-radius:16px!important;box-shadow:var(--shadow)!important;z-index:1!important;}
+body.month-panel-focus-active::after{display:none!important;content:none!important;}
+body.month-panel-focus-active main .view.active .month-panel.focused-month-panel .collapsible-head{position:relative!important;top:auto!important;background:var(--surface)!important;}
+.month-panel.focused-month-panel,.month-panel.focused-month-panel *{user-select:none;-webkit-user-select:none;}

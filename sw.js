@@ -1,4 +1,4 @@
-const CACHE = "family-finance-pwa-v4";
+const CACHE = "family-finance-pwa-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,6 +10,8 @@ const APP_SHELL = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/icon-180.png",
+  "./apple-touch-icon.png",
+  "./icon-192.png",
   "./filter.svg",
   "./sort.svg",
   "./chevron-down.svg"

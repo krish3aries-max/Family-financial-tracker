@@ -207,7 +207,7 @@ function renderDailyExpenses(){
     <label>Payment<select id="dailyExpensePaymentFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPayment==="Cash"?"selected":""}>Cash</option><option ${prevPayment==="UPI"?"selected":""}>UPI</option><option ${prevPayment==="Card"?"selected":""}>Card</option><option ${prevPayment==="Not set"?"selected":""}>Not set</option></select></label>
     <label>Paid by<select id="dailyExpensePaidByFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPaidBy==="Husband"?"selected":""}>Husband</option><option ${prevPaidBy==="Wife"?"selected":""}>Wife</option><option ${prevPaidBy==="Not set"?"selected":""}>Not set</option></select></label>
     <label>From date<input id="dailyExpenseDateFrom" type="date" value="${esc(prevDateFrom)}" onchange="renderDailyExpenses()"></label>
-    <label>To date<input id="dailyExpenseDateTo" type="date" min="${esc(prevDateFrom)}" value="${esc(prevDateTo)}" onchange="renderDailyExpenses()"></label>
+    <label>To date<input id="dailyExpenseDateTo" type="date" value="${esc(prevDateTo)}" onchange="renderDailyExpenses()"></label>
     <label>Amount from<input id="dailyExpenseAmountMin" type="number" min="0" placeholder="Min ₹" value="${esc(prevAmountMin)}" onchange="renderDailyExpenses()"></label>
     <label>Amount to<input id="dailyExpenseAmountMax" type="number" min="0" placeholder="Max ₹" value="${esc(prevAmountMax)}" onchange="renderDailyExpenses()"></label>
     <button type="button" class="small" onclick="clearDailyFilters()">Clear filters</button>
@@ -217,7 +217,15 @@ function renderDailyExpenses(){
 function toggleDailyFilters(){window.dailyFiltersOpen=!window.dailyFiltersOpen;renderDailyExpenses()}
 function setDailySort(value){window.dailyExpenseSortMode=value;renderDailyExpenses()}
 function cycleDailySort(){const modes=["date-desc","date-asc","amount-desc","amount-asc","payment-asc","paidby-asc"];window.dailyExpenseSortMode=modes[(modes.indexOf(window.dailyExpenseSortMode||"date-desc")+1)%modes.length];renderDailyExpenses()}
-function clearDailyFilters(){window.dailyFiltersOpen=true;window.dailyExpenseSortMode="date-desc";renderDailyExpenses()}
+function clearDailyFilters(){
+  // Clear the live controls before re-rendering; otherwise renderDailyExpenses
+  // reads the old DOM values and immediately reapplies the filters.
+  const ids=["dailyExpenseCategoryFilter","dailyExpensePaymentFilter","dailyExpensePaidByFilter","dailyExpenseDateFrom","dailyExpenseDateTo","dailyExpenseAmountMin","dailyExpenseAmountMax"];
+  ids.forEach(id=>{const el=document.getElementById(id);if(el)el.value=(id==="dailyExpenseCategoryFilter"||id==="dailyExpensePaymentFilter"||id==="dailyExpensePaidByFilter")?"All":""});
+  window.dailyExpenseSortMode="date-desc";
+  window.dailyFiltersOpen=false;
+  renderDailyExpenses();
+}
 
 function normalizeState(){
   state.months=state.months||{};
