@@ -1,4 +1,4 @@
-const CACHE = "family-finance-pwa-v3";
+const CACHE = "family-finance-pwa-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -9,7 +9,10 @@ const APP_SHELL = [
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./icons/icon-180.png"
+  "./icons/icon-180.png",
+  "./filter.svg",
+  "./sort.svg",
+  "./chevron-down.svg"
 ];
 
 self.addEventListener("install", event => {
