@@ -122,7 +122,7 @@ function showQuickExpenseEntry(dateValue=todayISO(), amountValue=""){
   const unique=[...new Set(categories)];
   if(!unique.length)unique.push("Other");
   document.getElementById("modalTitle").textContent="Add expense";
-  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><label class="quick-purpose-label">Purpose <span>(optional)</span><input id="quickPurpose" class="quick-purpose" type="text" maxlength="80" placeholder="e.g. weekly grocery shopping"></label><label>Payment mode<select id="quickPaymentMode"><option>UPI</option><option>Cash</option><option>Card</option><option>Not set</option></select></label><label>Paid by<select id="quickPaidBy"><option>Wife</option><option>Husband</option><option>Not set</option></select></label><label>Was this amount used from business funds?<select id="quickBusinessUse"><option value="No" selected>No</option><option value="Yes">Yes</option></select></label><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="quick-entry"><label class="quick-amount-label">Amount<input id="quickAmount" class="quick-amount" type="number" inputmode="decimal" min="0" step="1" placeholder="₹ 0" value="${esc(amountValue)}" autofocus></label><label class="quick-date-label">Date<input id="quickExpenseDate" class="quick-date" type="date" value="${esc(dateValue)}" onchange="showQuickExpenseEntry(this.value,document.getElementById('quickAmount')?.value||'')"></label><div class="quick-category-label">Category</div><div class="quick-categories">${unique.map((x,i)=>`<button type="button" class="quick-category ${i===0?"selected":""}" data-category="${esc(x)}" onclick="selectQuickCategory(this)">${esc(x)}</button>`).join("")}</div><label class="quick-purpose-label">Purpose <span>(optional)</span><input id="quickPurpose" class="quick-purpose" type="text" maxlength="80" placeholder="e.g. weekly grocery shopping"></label><div class="quick-choice-group"><div class="quick-choice-title">Payment mode</div><div class="quick-choice-row" id="quickPaymentChoices">${["Not set","UPI","Cash","Card"].map((v,i)=>`<button type="button" class="quick-choice ${i===0?"selected":""}" data-choice="${v}" onclick="selectQuickChoice('quickPaymentChoices',this)">${v}</button>`).join("")}</div><input type="hidden" id="quickPaymentMode" value="Not set"></div><div class="quick-choice-group"><div class="quick-choice-title">Paid by</div><div class="quick-choice-row" id="quickPaidByChoices">${["Not set","Wife","Husband"].map((v,i)=>`<button type="button" class="quick-choice ${i===0?"selected":""}" data-choice="${v}" onclick="selectQuickChoice('quickPaidByChoices',this)">${v}</button>`).join("")}</div><input type="hidden" id="quickPaidBy" value="Not set"></div><label>Was this amount used from business funds?<select id="quickBusinessUse"><option value="No" selected>No</option><option value="Yes">Yes</option></select></label><button class="primary quick-save" onclick="saveQuickExpense()">✓ Add expense</button><div class="quick-hint">${esc(expenseMonth)} · saved instantly</div></div>`;
   setTimeout(()=>document.getElementById("quickAmount")?.focus(),50);
   document.getElementById("quickAmount")?.addEventListener("keydown",e=>{if(e.key==="Enter")saveQuickExpense()});
 }
@@ -132,6 +132,7 @@ function askForMoreExpenses(){
 }
 
 function selectQuickCategory(btn){document.querySelectorAll(".quick-category").forEach(x=>x.classList.remove("selected"));btn.classList.add("selected")}
+function selectQuickChoice(groupId,btn){const group=document.getElementById(groupId);if(!group)return;group.querySelectorAll(".quick-choice").forEach(x=>x.classList.remove("selected"));btn.classList.add("selected");const hidden=document.getElementById(groupId==="quickPaymentChoices"?"quickPaymentMode":"quickPaidBy");if(hidden)hidden.value=btn.dataset.choice}
 function saveQuickExpense(){
   const amount=num(document.getElementById("quickAmount")?.value);
   const date=document.getElementById("quickExpenseDate")?.value||todayISO();
@@ -191,21 +192,31 @@ function renderDailyExpenses(){
   const prevDateTo=document.getElementById("dailyExpenseDateTo")?.value||"";
   const prevAmountMin=document.getElementById("dailyExpenseAmountMin")?.value||"";
   const prevAmountMax=document.getElementById("dailyExpenseAmountMax")?.value||"";
-  const rows=all.filter(x=>(prevCategory==="All"||String(x.category||"")===prevCategory)&&(prevPayment==="All"||String(x.paymentMode||"Not set")===prevPayment)&&(prevPaidBy==="All"||String(x.paidBy||"Not set")===prevPaidBy)&&(!prevDateFrom||String(x.date||"")>=prevDateFrom)&&(!prevDateTo||String(x.date||"")<=prevDateTo)&&(prevAmountMin===""||num(x.amount)>=num(prevAmountMin))&&(prevAmountMax===""||num(x.amount)<=num(prevAmountMax)));
+  const sortMode=window.dailyExpenseSortMode||"date-desc";
+  let rows=all.filter(x=>(prevCategory==="All"||String(x.category||"")===prevCategory)&&(prevPayment==="All"||String(x.paymentMode||"Not set")===prevPayment)&&(prevPaidBy==="All"||String(x.paidBy||"Not set")===prevPaidBy)&&(!prevDateFrom||String(x.date||"")>=prevDateFrom)&&(!prevDateTo||String(x.date||"")<=prevDateTo)&&(prevAmountMin===""||num(x.amount)>=num(prevAmountMin))&&(prevAmountMax===""||num(x.amount)<=num(prevAmountMax)));
+  rows.sort((a,b)=>{if(sortMode.startsWith("date")){const c=String(a.date||"").localeCompare(String(b.date||""));return sortMode==="date-asc"?c:-c}const c=num(a.amount)-num(b.amount);return sortMode==="amount-asc"?c:-c});
   const total=rows.reduce((a,x)=>a+num(x.amount),0);
   const d=state.months[currentMonth]||{};
   const categoryOptions=[...new Set([...(d.householdExpenses||[]).map(x=>String(x.name||"").trim()),...all.map(x=>String(x.category||"").trim())].filter(Boolean))];
+  const filtersOpen=window.dailyFiltersOpen===true;
+  const sortLabels={"date-desc":"Date ↓","date-asc":"Date ↑","amount-desc":"Amount ↓","amount-asc":"Amount ↑"};
   el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Fast entries are added to household actuals</span></div><b>${money(total)}</b></div>
-  <div class="daily-expense-filters">
+  <div class="daily-toolbar"><button type="button" class="small daily-toolbar-btn" onclick="toggleDailyFilters()">⚙ Filters ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length?`· ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length}`:""}</button><button type="button" class="small daily-toolbar-btn" onclick="cycleDailySort()">⇅ ${sortLabels[sortMode]}</button></div>
+  <div class="daily-expense-filters" ${filtersOpen?"":"hidden"}>
     <label>Category<select id="dailyExpenseCategoryFilter" onchange="renderDailyExpenses()"><option>All</option>${categoryOptions.map(x=>`<option ${x===prevCategory?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
     <label>Payment<select id="dailyExpensePaymentFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPayment==="Cash"?"selected":""}>Cash</option><option ${prevPayment==="UPI"?"selected":""}>UPI</option><option ${prevPayment==="Card"?"selected":""}>Card</option><option ${prevPayment==="Not set"?"selected":""}>Not set</option></select></label>
     <label>Paid by<select id="dailyExpensePaidByFilter" onchange="renderDailyExpenses()"><option>All</option><option ${prevPaidBy==="Husband"?"selected":""}>Husband</option><option ${prevPaidBy==="Wife"?"selected":""}>Wife</option><option ${prevPaidBy==="Not set"?"selected":""}>Not set</option></select></label>
     <label>From date<input id="dailyExpenseDateFrom" type="date" value="${esc(prevDateFrom)}" onchange="renderDailyExpenses()"></label>
-    <label>To date<input id="dailyExpenseDateTo" type="date" value="${esc(prevDateTo)}" onchange="renderDailyExpenses()"></label>
+    <label>To date<input id="dailyExpenseDateTo" type="date" min="${esc(prevDateFrom)}" value="${esc(prevDateTo)}" onchange="renderDailyExpenses()"></label>
     <label>Amount from<input id="dailyExpenseAmountMin" type="number" min="0" placeholder="Min ₹" value="${esc(prevAmountMin)}" onchange="renderDailyExpenses()"></label>
     <label>Amount to<input id="dailyExpenseAmountMax" type="number" min="0" placeholder="Max ₹" value="${esc(prevAmountMax)}" onchange="renderDailyExpenses()"></label>
+    <button type="button" class="small" onclick="clearDailyFilters()">Clear filters</button>
   </div>
   ${rows.length?`<div class="daily-expense-list">${rows.map(x=>`<div class="daily-expense-row"><div><b>${esc(x.category)}</b><small>${esc(dailyExpenseMeta(x))}</small></div><strong>${money(x.amount)}</strong><button class="edit-icon" title="Edit expense" onclick="editDailyExpense('${esc(x.id)}')">✎</button><button class="delete-icon" title="Delete expense" onclick="deleteDailyExpense('${esc(x.id)}')">×</button></div>`).join("")}</div>`:`<div class="empty">No daily expenses for these filters.</div>`}`;
+function toggleDailyFilters(){window.dailyFiltersOpen=!window.dailyFiltersOpen;renderDailyExpenses()}
+function cycleDailySort(){const modes=["date-desc","date-asc","amount-desc","amount-asc"];window.dailyExpenseSortMode=modes[(modes.indexOf(window.dailyExpenseSortMode||"date-desc")+1)%modes.length];renderDailyExpenses()}
+function clearDailyFilters(){window.dailyFiltersOpen=true;window.dailyExpenseSortMode="date-desc";renderDailyExpenses()}
+
 }
 
 function normalizeState(){
@@ -368,7 +379,7 @@ function bindSectionLongPress(){
     if(panel.dataset.longpressBound)return;
     const head=panel.querySelector(".collapsible-head[data-panel-key]");if(!head)return;
     panel.dataset.longpressBound="1";let timer=null;let fired=false;
-    const start=e=>{if(e.target.closest("button,input,select,textarea"))return;fired=false;timer=setTimeout(()=>{fired=true;toggleFocusedMonthPanel(panel)},550)};
+    const start=e=>{if(!head.contains(e.target)||e.target.closest("button,input,select,textarea"))return;fired=false;timer=setTimeout(()=>{fired=true;toggleFocusedMonthPanel(panel)},550)};
     const clear=()=>{if(timer){clearTimeout(timer);timer=null}};
     panel.addEventListener("touchstart",start,{passive:true});panel.addEventListener("touchmove",clear,{passive:true});panel.addEventListener("touchend",clear);panel.addEventListener("touchcancel",clear);panel.addEventListener("mousedown",start);panel.addEventListener("mouseup",clear);panel.addEventListener("mouseleave",clear);
     panel.addEventListener("click",e=>{if(fired){e.preventDefault();e.stopPropagation();fired=false}},true);

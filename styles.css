@@ -446,3 +446,55 @@ body.month-panel-focus-active main .month-panel.focused-month-panel{filter:none!
  .tabs{top:62px}
  .daily-expense-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* November mobile usability refinements */
+.quick-entry{gap:9px;padding-bottom:4px}
+.quick-entry>label,.quick-choice-group{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;font-weight:700;color:var(--muted)}
+.quick-amount{font-size:22px!important;padding:8px 11px!important;min-height:46px}
+.quick-date{min-height:42px;padding:8px 10px!important}
+.quick-categories{gap:6px}
+.quick-category{padding:8px 7px;font-size:12px;min-height:38px}
+.quick-purpose{min-height:42px;padding:8px 10px}
+.quick-choice-title{font-size:12px;font-weight:750;color:var(--muted)}
+.quick-choice-row{display:flex;gap:7px;flex-wrap:wrap}
+.quick-choice{flex:1 1 0;min-height:38px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:13px;font-weight:750}
+.quick-choice.selected{background:var(--ink);border-color:var(--ink);color:#fff}
+.quick-save{min-height:44px;padding:10px!important}
+.modal-card{max-height:calc(100dvh - 28px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.daily-toolbar{display:flex;align-items:center;gap:8px;margin:8px 0 10px}
+.daily-toolbar-btn{min-height:36px;padding:7px 12px;border-radius:10px;font-weight:750}
+.daily-expense-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:8px 0 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface-soft,#f7f8f6)}
+.daily-expense-filters[hidden]{display:none!important}
+.daily-expense-filters label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;font-weight:750;color:var(--muted)}
+.daily-expense-filters input,.daily-expense-filters select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;height:42px;padding:8px 9px;font-size:14px}
+.daily-expense-filters input[type=date]{appearance:none;-webkit-appearance:none;overflow:hidden}
+.daily-expense-filters button{grid-column:1/-1;justify-self:start}
+.daily-expense-row{grid-template-columns:minmax(0,1fr) auto 34px 34px;gap:6px;min-width:0}
+.daily-expense-row>div{min-width:0;overflow-wrap:anywhere}
+.daily-expense-row small{overflow-wrap:anywhere}
+.business-overview-head{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;min-width:0}
+.business-month-control{min-width:0!important;width:100%;}
+.business-month-picker{min-width:0!important;width:100%;max-width:100%;box-sizing:border-box}
+.business-overview-head>.primary{min-width:0;max-width:100%;white-space:nowrap}
+.business-month-summary{min-width:0;overflow-wrap:anywhere}
+.business-month-summary span{min-width:0;overflow-wrap:anywhere}
+.business-kpis{min-width:0}
+.business-kpi{min-width:0;overflow:hidden}
+.business-kpi b{overflow-wrap:anywhere}
+/* Long-press focus is a true isolated sheet, not a translucent layer over the page. */
+.month-panel,.month-panel *{-webkit-user-select:none;user-select:none}
+.month-panel input,.month-panel textarea,.month-panel select,.month-panel button{-webkit-user-select:auto;user-select:auto}
+body.month-panel-focus-active{background:var(--bg)!important;overflow:hidden}
+body.month-panel-focus-active main .month-panel:not(.focused-month-panel){visibility:hidden!important;pointer-events:none!important}
+body.month-panel-focus-active .tabs,body.month-panel-focus-active .topbar{visibility:hidden!important;pointer-events:none!important}
+body.month-panel-focus-active::after{content:"";position:fixed;inset:0;background:var(--bg,#f4f6f3)!important;opacity:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;z-index:1090;pointer-events:none}
+body.month-panel-focus-active main .month-panel.focused-month-panel{z-index:1101!important;background:var(--surface,#fff)!important;box-shadow:0 16px 48px rgba(20,28,23,.16)!important;visibility:visible!important}
+@media(max-width:760px){
+ .quick-entry{gap:8px}
+ .quick-amount{font-size:21px!important}
+ .daily-expense-filters{gap:8px;padding:10px}
+ .daily-expense-filters input,.daily-expense-filters select{font-size:13px;padding:7px 6px}
+ .business-overview-head{grid-template-columns:minmax(0,1fr)!important;align-items:stretch!important}
+ .business-overview-head>.primary{width:100%;justify-self:stretch}
+ .business-month-summary{gap:6px}
+}
