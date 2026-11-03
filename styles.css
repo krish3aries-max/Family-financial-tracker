@@ -633,3 +633,13 @@ main{touch-action:pan-y}
  .quick-date{height:38px!important;min-height:38px!important;font-size:11px!important;padding:5px 4px!important;border-radius:10px!important}
  .quick-date-label{font-size:10px!important}
 }
+
+/* iOS Safari: inputs below 16px trigger automatic page zoom. Keep the quick-entry
+   fields at a readable 16px so the page does not remain magnified after typing. */
+#quickPurpose, #quickAmount, #quickExpenseDate,
+.quick-expense-modal input, .quick-expense-modal select,
+#modal input, #modal select, #modal textarea {
+  font-size: 16px !important;
+  -webkit-text-size-adjust: 100%;
+}
+#quickPurpose { min-width: 0; width: 100%; box-sizing: border-box; }

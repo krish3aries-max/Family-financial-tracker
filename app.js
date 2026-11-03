@@ -144,8 +144,12 @@ function saveQuickExpense(){
   const purpose=(document.getElementById("quickPurpose")?.value||"").trim();
   const dailyId=`${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
   const fromBusiness=document.getElementById("quickBusinessUse")?.value==="Yes";
-  const row=findHouseholdCategory(d,selected);
-  if(row)row.actual=num(row.actual)+amount;else d.householdExpenses.push({name:selected,planned:0,actual:amount});
+  // Business-funded daily expenses are recorded in the business ledger only.
+  // They must not increase household actuals or reduce personal monthly funds.
+  if(!fromBusiness){
+    const row=findHouseholdCategory(d,selected);
+    if(row)row.actual=num(row.actual)+amount;else d.householdExpenses.push({name:selected,planned:0,actual:amount});
+  }
   let businessUseId="";
   if(fromBusiness){
     state.businessUses=state.businessUses||[];
@@ -156,7 +160,7 @@ function saveQuickExpense(){
   currentMonth=expenseMonth;
   saveLocal();cloudSave();render();askForMoreExpenses()
 }
-function deleteDailyExpense(id){const d=state.months[currentMonth];const idx=ensureDailyExpenses(currentMonth).findIndex(x=>String(x.id)===String(id));if(idx<0)return;const item=d.dailyExpenses[idx];const row=findHouseholdCategory(d,item.category);if(row)row.actual=Math.max(0,num(row.actual)-num(item.amount));if(item.businessUseId){state.businessUses=(state.businessUses||[]).filter(x=>String(x.id)!==String(item.businessUseId))}d.dailyExpenses.splice(idx,1);saveLocal();cloudSave();render()}
+function deleteDailyExpense(id){const d=state.months[currentMonth];const idx=ensureDailyExpenses(currentMonth).findIndex(x=>String(x.id)===String(id));if(idx<0)return;const item=d.dailyExpenses[idx];if(!confirm(`Delete this daily expense of ${money(item.amount)} (${item.category})?`))return;if(!item.businessUseId){const row=findHouseholdCategory(d,item.category);if(row)row.actual=Math.max(0,num(row.actual)-num(item.amount))}if(item.businessUseId){state.businessUses=(state.businessUses||[]).filter(x=>String(x.id)!==String(item.businessUseId))}d.dailyExpenses.splice(idx,1);saveLocal();cloudSave();render()}
 function editDailyExpense(id){
   const month=currentMonth,d=state.months[month],item=ensureDailyExpenses(month).find(x=>String(x.id)===String(id));
   if(!item)return;
@@ -171,8 +175,9 @@ function saveDailyExpenseEdit(id){
   if(idx<0)return;
   const old=oldD.dailyExpenses[idx],amount=num(document.getElementById("editDailyAmount")?.value),date=document.getElementById("editDailyDate")?.value||old.date||todayISO(),category=document.getElementById("editDailyCategory")?.value||old.category||"Other",purpose=(document.getElementById("editDailyPurpose")?.value||"").trim(),paymentMode=document.getElementById("editDailyPayment")?.value||"Not set",paidBy=document.getElementById("editDailyPaidBy")?.value||"Not set";
   if(amount<=0)return document.getElementById("editDailyAmount")?.focus();
-  const oldRow=findHouseholdCategory(oldD,old.category);if(oldRow)oldRow.actual=Math.max(0,num(oldRow.actual)-num(old.amount));
-  const newMonth=monthLabelForISO(date);ensureMonth(newMonth);const newD=state.months[newMonth];const newRow=findHouseholdCategory(newD,category);if(newRow)newRow.actual=num(newRow.actual)+amount;else newD.householdExpenses.push({name:category,planned:0,actual:amount});
+  if(!old.businessUseId){const oldRow=findHouseholdCategory(oldD,old.category);if(oldRow)oldRow.actual=Math.max(0,num(oldRow.actual)-num(old.amount))}
+  const newMonth=monthLabelForISO(date);ensureMonth(newMonth);const newD=state.months[newMonth];
+  if(!old.businessUseId){const newRow=findHouseholdCategory(newD,category);if(newRow)newRow.actual=num(newRow.actual)+amount;else newD.householdExpenses.push({name:category,planned:0,actual:amount})}
   const updated={...old,date,amount,category,purpose,paymentMode,paidBy};
   if(old.businessUseId){
     const bu=(state.businessUses||[]).find(x=>String(x.id)===String(old.businessUseId));
@@ -430,7 +435,7 @@ function setReceivableLender(i,v){ensureReceivableExpenses(currentMonth)[i].lend
 function setReceivableAmount(i,v){ensureReceivableExpenses(currentMonth)[i].amount=num(v);saveLocal();render();cloudSave()}
 function setReceivableReceived(i,v){const x=ensureReceivableExpenses(currentMonth)[i];x.received=Math.min(num(x.amount),Math.max(0,num(v)));saveLocal();render();cloudSave()}
 function addReceivableRow(){ensureReceivableExpenses(currentMonth).push({lender:"",amount:0,received:0,remarks:""});saveLocal();render();cloudSave()}
-function deleteReceivableRow(i){ensureReceivableExpenses(currentMonth).splice(i,1);saveLocal();render();cloudSave()}
+function deleteReceivableRow(i){const rows=ensureReceivableExpenses(currentMonth);const item=rows[i];if(!item)return;if(!confirm(`Delete this receivable record${item.lender?` for ${item.lender}`:""} of ${money(item.amount)}?`))return;rows.splice(i,1);saveLocal();render();cloudSave()}
 
 function tableHousehold(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table household-table"><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add household expense" onclick="addHouseholdRow()">+</button></th></tr></thead><tbody>${d.householdExpenses.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setHouseholdName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setHouseholdBudget(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setHouseholdActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete household expense" onclick="deleteHouseholdRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.householdBudget)}</th><th class="money">${money(c.householdActual)}</th><th class="money">${money(c.householdBudget-c.householdActual)}</th><th></th></tr></tfoot></table></div>`}
 function tableSavings(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table savings-table"><thead><tr><th>Saving goal</th><th>Planned</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add planned saving" onclick="addSavingsRow()">+</button></th></tr></thead><tbody>${d.plannedSavings.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setSavingsName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setSavingsPlanned(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setSavingsActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete planned saving" onclick="deleteSavingsRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.plannedSavings)}</th><th class="money">${money(c.actualSavings)}</th><th class="money">${money(c.plannedSavings-c.actualSavings)}</th><th></th></tr></tfoot></table></div>`}
