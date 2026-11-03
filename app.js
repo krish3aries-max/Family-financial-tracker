@@ -168,21 +168,30 @@ function editDailyExpense(id){
   if(!cats.includes(String(item.category||'')))cats.unshift(String(item.category||''));
   document.getElementById("modal").classList.remove("hidden");
   document.getElementById("modalTitle").textContent="Edit daily expense";
-  document.getElementById("modalBody").innerHTML=`<div class="edit-expense-form"><label>Amount<input id="editDailyAmount" type="number" inputmode="decimal" min="0" step="1" value="${num(item.amount)}"></label><label>Date<input id="editDailyDate" type="date" value="${esc(item.date||todayISO())}"></label><label>Category<select id="editDailyCategory">${cats.map(x=>`<option ${x===item.category?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label>Purpose <span class="optional">(optional)</span><input id="editDailyPurpose" type="text" maxlength="80" value="${esc(item.purpose||'')}" placeholder="e.g. weekly groceries"></label><label>Payment mode<select id="editDailyPayment"><option ${item.paymentMode==='Cash'?'selected':''}>Cash</option><option ${item.paymentMode==='UPI'?'selected':''}>UPI</option><option ${item.paymentMode==='Card'?'selected':''}>Card</option><option ${!item.paymentMode||item.paymentMode==='Not set'?'selected':''}>Not set</option></select></label><label>Paid by<select id="editDailyPaidBy"><option ${item.paidBy==='Husband'?'selected':''}>Husband</option><option ${item.paidBy==='Wife'?'selected':''}>Wife</option><option ${!item.paidBy||item.paidBy==='Not set'?'selected':''}>Not set</option></select></label><div class="edit-expense-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary" onclick="saveDailyExpenseEdit('${esc(id)}')">Save changes</button></div></div>`;
+  document.getElementById("modalBody").innerHTML=`<div class="edit-expense-form"><label>Amount<input id="editDailyAmount" type="number" inputmode="decimal" min="0" step="1" value="${num(item.amount)}"></label><label>Date<input id="editDailyDate" type="date" value="${esc(item.date||todayISO())}"></label><label>Category<select id="editDailyCategory">${cats.map(x=>`<option ${x===item.category?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label>Purpose <span class="optional">(optional)</span><input id="editDailyPurpose" type="text" maxlength="80" value="${esc(item.purpose||'')}" placeholder="e.g. weekly groceries"></label><label>Payment mode<select id="editDailyPayment"><option ${item.paymentMode==='Cash'?'selected':''}>Cash</option><option ${item.paymentMode==='UPI'?'selected':''}>UPI</option><option ${item.paymentMode==='Card'?'selected':''}>Card</option><option ${!item.paymentMode||item.paymentMode==='Not set'?'selected':''}>Not set</option></select></label><label>Paid by<select id="editDailyPaidBy"><option ${item.paidBy==='Husband'?'selected':''}>Husband</option><option ${item.paidBy==='Wife'?'selected':''}>Wife</option><option ${!item.paidBy||item.paidBy==='Not set'?'selected':''}>Not set</option></select></label><label>Was this amount used from business funds?<select id="editDailyBusinessUse"><option value="No" ${item.businessUseId?'':'selected'}>No</option><option value="Yes" ${item.businessUseId?'selected':''}>Yes</option></select></label><div class="edit-expense-actions"><button class="small" onclick="closeModal()">Cancel</button><button class="primary" onclick="saveDailyExpenseEdit('${esc(id)}')">Save changes</button></div></div>`;
 }
 function saveDailyExpenseEdit(id){
   const oldMonth=currentMonth,oldD=state.months[oldMonth],idx=ensureDailyExpenses(oldMonth).findIndex(x=>String(x.id)===String(id));
   if(idx<0)return;
-  const old=oldD.dailyExpenses[idx],amount=num(document.getElementById("editDailyAmount")?.value),date=document.getElementById("editDailyDate")?.value||old.date||todayISO(),category=document.getElementById("editDailyCategory")?.value||old.category||"Other",purpose=(document.getElementById("editDailyPurpose")?.value||"").trim(),paymentMode=document.getElementById("editDailyPayment")?.value||"Not set",paidBy=document.getElementById("editDailyPaidBy")?.value||"Not set";
+  const old=oldD.dailyExpenses[idx],amount=num(document.getElementById("editDailyAmount")?.value),date=document.getElementById("editDailyDate")?.value||old.date||todayISO(),category=document.getElementById("editDailyCategory")?.value||old.category||"Other",purpose=(document.getElementById("editDailyPurpose")?.value||"").trim(),paymentMode=document.getElementById("editDailyPayment")?.value||"Not set",paidBy=document.getElementById("editDailyPaidBy")?.value||"Not set",fromBusiness=document.getElementById("editDailyBusinessUse")?.value==="Yes";
   if(amount<=0)return document.getElementById("editDailyAmount")?.focus();
-  if(!old.businessUseId){const oldRow=findHouseholdCategory(oldD,old.category);if(oldRow)oldRow.actual=Math.max(0,num(oldRow.actual)-num(old.amount))}
+  state.businessUses=state.businessUses||[];
+  const oldBusinessId=old.businessUseId||"";
+  const oldWasBusiness=!!oldBusinessId;
+  if(!oldWasBusiness){const oldRow=findHouseholdCategory(oldD,old.category);if(oldRow)oldRow.actual=Math.max(0,num(oldRow.actual)-num(old.amount));}
   const newMonth=monthLabelForISO(date);ensureMonth(newMonth);const newD=state.months[newMonth];
-  if(!old.businessUseId){const newRow=findHouseholdCategory(newD,category);if(newRow)newRow.actual=num(newRow.actual)+amount;else newD.householdExpenses.push({name:category,planned:0,actual:amount})}
-  const updated={...old,date,amount,category,purpose,paymentMode,paidBy};
-  if(old.businessUseId){
-    const bu=(state.businessUses||[]).find(x=>String(x.id)===String(old.businessUseId));
-    if(bu){bu.amount=amount;bu.month=newMonth;bu.householdCategory=category;bu.howUsed=purpose.replace(/\s*·\s*Added from business\s*$/i,"")||bu.howUsed;}
+  let businessUseId="";
+  if(fromBusiness){
+    businessUseId=oldBusinessId||`bu-${old.id||Date.now()}`;
+    let bu=state.businessUses.find(x=>String(x.id)===String(businessUseId));
+    if(!bu){bu={id:businessUseId,householdUse:true};state.businessUses.push(bu)}
+    Object.assign(bu,{date,month:newMonth,howUsed:purpose||category,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:category,linkedDailyExpenseId:old.id});
+  }else{
+    if(oldBusinessId)state.businessUses=state.businessUses.filter(x=>String(x.id)!==String(oldBusinessId));
+    const newRow=findHouseholdCategory(newD,category);if(newRow)newRow.actual=num(newRow.actual)+amount;else newD.householdExpenses.push({name:category,planned:0,actual:amount});
   }
+  const updated={...old,date,amount,category,purpose,paymentMode,paidBy};
+  if(fromBusiness){updated.businessUseId=businessUseId;updated.source="Business"}else{delete updated.businessUseId;delete updated.source}
   if(newMonth===oldMonth)oldD.dailyExpenses[idx]=updated;else{oldD.dailyExpenses.splice(idx,1);ensureDailyExpenses(newMonth).push(updated)}
   currentMonth=newMonth;saveLocal();cloudSave();closeModal();render();
 }
@@ -206,7 +215,7 @@ function renderDailyExpenses(){
   const categoryOptions=[...new Set([...(d.householdExpenses||[]).map(x=>String(x.name||"").trim()),...all.map(x=>String(x.category||"").trim())].filter(Boolean))];
   const filtersOpen=window.dailyFiltersOpen===true;
   const sortLabels={"date-desc":"Date ↓","date-asc":"Date ↑","amount-desc":"Amount ↓","amount-asc":"Amount ↑"};
-  el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Fast entries are added to household actuals</span></div><b>${money(total)}</b></div>
+  el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Personal-funded entries affect household actuals; business-funded entries reduce business balance</span></div><b>${money(total)}</b></div>
   <div class="daily-toolbar"><button type="button" class="small daily-toolbar-btn" onclick="toggleDailyFilters()"><img src="filter.svg" alt="" class="toolbar-icon"> Filters ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length?`· ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length}`:""}</button><label class="daily-sort-control"><img src="sort.svg" alt="" class="toolbar-icon"><select id="dailyExpenseSort" aria-label="Sort expenses" onchange="setDailySort(this.value)"><option value="date-desc" ${sortMode==="date-desc"?"selected":""}>Date: newest</option><option value="date-asc" ${sortMode==="date-asc"?"selected":""}>Date: oldest</option><option value="amount-desc" ${sortMode==="amount-desc"?"selected":""}>Amount: high to low</option><option value="amount-asc" ${sortMode==="amount-asc"?"selected":""}>Amount: low to high</option><option value="payment-asc" ${sortMode==="payment-asc"?"selected":""}>Payment mode</option><option value="paidby-asc" ${sortMode==="paidby-asc"?"selected":""}>Paid by</option></select></label></div>
   <div class="daily-expense-filters" ${filtersOpen?"":"hidden"}>
     <label>Category<select id="dailyExpenseCategoryFilter" onchange="setDailyFilter('category',this.value)"><option>All</option>${categoryOptions.map(x=>`<option ${x===prevCategory?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
