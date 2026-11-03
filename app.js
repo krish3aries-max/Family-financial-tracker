@@ -154,7 +154,7 @@ function saveQuickExpense(){
   if(fromBusiness){
     state.businessUses=state.businessUses||[];
     businessUseId=`bu-${dailyId}`;
-    state.businessUses.push({id:businessUseId,date,month:expenseMonth,howUsed:purpose||selected,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:selected,linkedDailyExpenseId:dailyId});
+    state.businessUses.push({id:businessUseId,date,month:expenseMonth,howUsed:purpose||selected,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:selected,linkedDailyExpenseId:dailyId,householdActualIncluded:true});
   }
   ensureDailyExpenses(expenseMonth).push({id:dailyId,date,amount,category:selected,purpose,paymentMode:document.getElementById("quickPaymentMode")?.value||"Not set",paidBy:document.getElementById("quickPaidBy")?.value||"Not set",...(businessUseId?{businessUseId,source:"Business"}:{})});
   currentMonth=expenseMonth;
@@ -185,7 +185,7 @@ function saveDailyExpenseEdit(id){
     businessUseId=oldBusinessId||`bu-${old.id||Date.now()}`;
     let bu=state.businessUses.find(x=>String(x.id)===String(businessUseId));
     if(!bu){bu={id:businessUseId,householdUse:true};state.businessUses.push(bu)}
-    Object.assign(bu,{date,month:newMonth,howUsed:purpose||category,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:category,linkedDailyExpenseId:old.id});
+    Object.assign(bu,{date,month:newMonth,howUsed:purpose||category,amount,remarks:"Added from daily expense",householdUse:true,householdCategory:category,linkedDailyExpenseId:old.id,householdActualIncluded:true});
   }else{
     if(oldBusinessId)state.businessUses=state.businessUses.filter(x=>String(x.id)!==String(oldBusinessId));
   }
@@ -587,13 +587,28 @@ function addBusinessUse(editId=""){
 function removeBusinessUseEffects(x){
   if(!x||!x.householdUse)return;
   const d=state.months?.[x.month];
-  if(d){const daily=(d.dailyExpenses||[]).findIndex(e=>String(e.businessUseId||"")===String(x.id));if(daily>=0)d.dailyExpenses.splice(daily,1);}
+  if(d){
+    const daily=(d.dailyExpenses||[]).findIndex(e=>String(e.businessUseId||"")===String(x.id));
+    if(daily>=0)d.dailyExpenses.splice(daily,1);
+    // Reverse the category-reference amount whenever this business use
+    // contributed to Monthly Household actuals.
+    if(x.householdActualIncluded||x.linkedDailyExpenseId||state._businessDailyHouseholdReferenceAdded){
+      const row=findHouseholdCategory(d,x.householdCategory);
+      if(row)row.actual=Math.max(0,num(row.actual)-num(x.amount));
+    }
+  }
 }
 function applyBusinessUseEffects(x){
   if(!x||!x.householdUse)return;
-  // Business-funded household references are visible in Daily expenses and
-  // Business usage only; never add them to household actuals/personal cashflow.
   ensureMonth(x.month);
+  const d=state.months[x.month];
+  // Business household spending is shown in the category actual for reference,
+  // but calc() excludes the business-funded portion from personal cash-flow.
+  if(x.householdActualIncluded){
+    const row=findHouseholdCategory(d,x.householdCategory);
+    if(row)row.actual=num(row.actual)+num(x.amount);
+    else d.householdExpenses.push({name:x.householdCategory||"Other",planned:0,actual:num(x.amount)});
+  }
   ensureDailyExpenses(x.month).push({id:`${x.id}-daily`,date:x.date||todayISO(),amount:num(x.amount),category:x.householdCategory,purpose:`${x.howUsed||"Business use"}${x.remarks?` · ${x.remarks}`:""} · Added from business`,paymentMode:"Not set",paidBy:"Not set",source:"Business",businessUseId:x.id});
 }
 function saveBusinessUse(editId=""){
@@ -602,7 +617,7 @@ function saveBusinessUse(editId=""){
   const date=document.getElementById("buDate")?.value||todayISO();
   const howUsed=(document.getElementById("buHow")?.value||"").trim()||"Business use";const remarks=(document.getElementById("buRemarks")?.value||"").trim();const householdUse=document.getElementById("buHousehold")?.value==="Yes";const householdCategory=document.getElementById("buHouseholdCategory")?.value||"";
   state.businessUses=state.businessUses||[];
-  if(editId){const x=state.businessUses.find(v=>String(v.id)===String(editId));if(!x)return;removeBusinessUseEffects(x);x.month=month;x.date=date;x.howUsed=howUsed;x.amount=amount;x.remarks=remarks;x.householdUse=householdUse;x.householdCategory=householdCategory;x.date=x.date||todayISO();applyBusinessUseEffects(x)}else{const id=`bu-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;const x={id,date,month,howUsed,amount,remarks,householdUse,householdCategory};state.businessUses.push(x);applyBusinessUseEffects(x)}
+  if(editId){const x=state.businessUses.find(v=>String(v.id)===String(editId));if(!x)return;removeBusinessUseEffects(x);x.month=month;x.date=date;x.howUsed=howUsed;x.amount=amount;x.remarks=remarks;x.householdUse=householdUse;x.householdCategory=householdCategory;x.householdActualIncluded=householdUse;x.date=x.date||todayISO();applyBusinessUseEffects(x)}else{const id=`bu-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;const x={id,date,month,howUsed,amount,remarks,householdUse,householdCategory,householdActualIncluded:householdUse};state.businessUses.push(x);applyBusinessUseEffects(x)}
   saveLocal();cloudSave();closeModal();render();
 }
 function editBusinessUse(id){addBusinessUse(id)}
