@@ -283,6 +283,19 @@ function normalizeDailyMetadata(){
     });
   });
   state._dailyMetadataMigrated=true;
+  // One-time correction for older versions that also added business-funded
+  // daily/business-use entries to household actuals. Keep the ledger entry,
+  // but remove its duplicate personal-income deduction.
+  if(!state._businessDailyPersonalDeductionFixed){
+    (state.businessUses||[]).filter(x=>x&&x.householdUse).forEach(x=>{
+      const d=state.months?.[x.month];
+      if(!d)return;
+      const row=findHouseholdCategory(d,x.householdCategory);
+      if(row)row.actual=Math.max(0,num(row.actual)-num(x.amount));
+    });
+    state._businessDailyPersonalDeductionFixed=true;
+    try{localStorage.setItem(LS,JSON.stringify(state))}catch(e){}
+  }
 }
 function businessFixedPaid(m){const d=state.months?.[m];return (d?.fixed||[]).filter(x=>x.paid==="Yes"&&x.paidFromBusiness===true).reduce((a,x)=>a+num(x.amount),0)}
 function calc(m){normalizeMonth(m);normalizeDailyMetadata();const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedBusiness=businessFixedPaid(m);const fixedDue=d.fixed.filter(x=>x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes"&&x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const receivableGiven=ensureReceivableExpenses(m).reduce((a,x)=>a+num(x.amount),0); const receivablePending=receivableTotal(m); const availableFund=income-fixed-cards-householdActual-receivableGiven;const monthlyPosition=income-fixedDue-cardsDue-householdBudget-receivableGiven;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedBusiness,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,receivableGiven,receivablePending,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdActual+receivableGiven}}
@@ -560,11 +573,13 @@ function addBusinessUse(editId=""){
 function removeBusinessUseEffects(x){
   if(!x||!x.householdUse)return;
   const d=state.months?.[x.month];
-  if(d){const row=findHouseholdCategory(d,x.householdCategory);if(row)row.actual=Math.max(0,num(row.actual)-num(x.amount));const daily=(d.dailyExpenses||[]).findIndex(e=>String(e.businessUseId||"")===String(x.id));if(daily>=0)d.dailyExpenses.splice(daily,1);}
+  if(d){const daily=(d.dailyExpenses||[]).findIndex(e=>String(e.businessUseId||"")===String(x.id));if(daily>=0)d.dailyExpenses.splice(daily,1);}
 }
 function applyBusinessUseEffects(x){
   if(!x||!x.householdUse)return;
-  ensureMonth(x.month);const d=state.months[x.month];const row=findHouseholdCategory(d,x.householdCategory);if(row)row.actual=num(row.actual)+num(x.amount);else d.householdExpenses.push({name:x.householdCategory,planned:0,actual:num(x.amount)});
+  // Business-funded household references are visible in Daily expenses and
+  // Business usage only; never add them to household actuals/personal cashflow.
+  ensureMonth(x.month);
   ensureDailyExpenses(x.month).push({id:`${x.id}-daily`,date:x.date||todayISO(),amount:num(x.amount),category:x.householdCategory,purpose:`${x.howUsed||"Business use"}${x.remarks?` · ${x.remarks}`:""} · Added from business`,paymentMode:"Not set",paidBy:"Not set",source:"Business",businessUseId:x.id});
 }
 function saveBusinessUse(editId=""){
