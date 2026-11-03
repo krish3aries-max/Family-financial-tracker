@@ -211,11 +211,13 @@ function renderDailyExpenses(){
   let rows=all.filter(x=>(prevCategory==="All"||String(x.category||"")===prevCategory)&&(prevPayment==="All"||String(x.paymentMode||"Not set")===prevPayment)&&(prevPaidBy==="All"||String(x.paidBy||"Not set")===prevPaidBy)&&(!prevDateFrom||String(x.date||"")>=prevDateFrom)&&(!prevDateTo||String(x.date||"")<=prevDateTo)&&(prevAmountMin===""||num(x.amount)>=num(prevAmountMin))&&(prevAmountMax===""||num(x.amount)<=num(prevAmountMax)));
   rows.sort((a,b)=>{if(sortMode.startsWith("date")){const c=String(a.date||"").localeCompare(String(b.date||""));return sortMode==="date-asc"?c:-c}if(sortMode.startsWith("amount")){const c=num(a.amount)-num(b.amount);return sortMode==="amount-asc"?c:-c}const field=sortMode==="payment-asc"?"paymentMode":"paidBy";return String(a[field]||"Not set").localeCompare(String(b[field]||"Not set"))||String(b.date||"").localeCompare(String(a.date||""))});
   const total=rows.reduce((a,x)=>a+num(x.amount),0);
+  const businessTotal=rows.filter(x=>!!(x.businessUseId||x.source==="Business")).reduce((a,x)=>a+num(x.amount),0);
+  const personalTotal=total-businessTotal;
   const d=state.months[currentMonth]||{};
   const categoryOptions=[...new Set([...(d.householdExpenses||[]).map(x=>String(x.name||"").trim()),...all.map(x=>String(x.category||"").trim())].filter(Boolean))];
   const filtersOpen=window.dailyFiltersOpen===true;
   const sortLabels={"date-desc":"Date ↓","date-asc":"Date ↑","amount-desc":"Amount ↓","amount-asc":"Amount ↑"};
-  el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">Personal-funded entries affect household actuals; business-funded entries reduce business balance</span></div><b>${money(total)}</b></div>
+  el.innerHTML=`<div class="daily-expense-head"><div><h3>Daily expenses</h3><span class="muted">All entries shown for reference · Personal ${money(personalTotal)} · Business ${money(businessTotal)} (excluded from personal cash-flow)</span></div><b>${money(total)}</b></div>
   <div class="daily-toolbar"><button type="button" class="small daily-toolbar-btn" onclick="toggleDailyFilters()"><img src="filter.svg" alt="" class="toolbar-icon"> Filters ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length?`· ${[prevCategory!=="All",prevPayment!=="All",prevPaidBy!=="All",!!prevDateFrom,!!prevDateTo,prevAmountMin!=="",prevAmountMax!==""].filter(Boolean).length}`:""}</button><label class="daily-sort-control"><img src="sort.svg" alt="" class="toolbar-icon"><select id="dailyExpenseSort" aria-label="Sort expenses" onchange="setDailySort(this.value)"><option value="date-desc" ${sortMode==="date-desc"?"selected":""}>Date: newest</option><option value="date-asc" ${sortMode==="date-asc"?"selected":""}>Date: oldest</option><option value="amount-desc" ${sortMode==="amount-desc"?"selected":""}>Amount: high to low</option><option value="amount-asc" ${sortMode==="amount-asc"?"selected":""}>Amount: low to high</option><option value="payment-asc" ${sortMode==="payment-asc"?"selected":""}>Payment mode</option><option value="paidby-asc" ${sortMode==="paidby-asc"?"selected":""}>Paid by</option></select></label></div>
   <div class="daily-expense-filters" ${filtersOpen?"":"hidden"}>
     <label>Category<select id="dailyExpenseCategoryFilter" onchange="setDailyFilter('category',this.value)"><option>All</option>${categoryOptions.map(x=>`<option ${x===prevCategory?"selected":""}>${esc(x)}</option>`).join("")}</select></label>
@@ -272,6 +274,16 @@ function normalizeState(){
   // Keep Mummy Loan sourced only from Fixed Expenses to avoid duplicate receivables.
   if(Array.isArray(state.legacyReceivables)) state.legacyReceivables=state.legacyReceivables.filter(x=>String(x.remarks||"").trim().toLowerCase()!=="mummy loan");
 }
+function businessUsesOnce(){
+  const seen=new Set();
+  return (state.businessUses||[]).filter(x=>{
+    if(!x)return false;
+    // A daily expense and its linked Business-page row are one transaction.
+    const key=x.linkedDailyExpenseId?`daily:${x.linkedDailyExpenseId}`:`business:${x.id}`;
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
+}
 function normalizeDailyMetadata(){
   if(state._dailyMetadataMigrated)return;
   Object.values(state.months||{}).forEach(d=>{
@@ -287,7 +299,7 @@ function normalizeDailyMetadata(){
   // daily/business-use entries to household actuals. Keep the ledger entry,
   // but remove its duplicate personal-income deduction.
   if(!state._businessDailyPersonalDeductionFixed){
-    (state.businessUses||[]).filter(x=>x&&x.householdUse).forEach(x=>{
+    businessUsesOnce().filter(x=>x&&x.householdUse).forEach(x=>{
       const d=state.months?.[x.month];
       if(!d)return;
       const row=findHouseholdCategory(d,x.householdCategory);
@@ -300,7 +312,7 @@ function normalizeDailyMetadata(){
   // reporting/reference only. calc() subtracts this business-funded portion
   // before calculating personal available funds, preventing double deduction.
   if(!state._businessDailyHouseholdReferenceAdded){
-    (state.businessUses||[]).filter(x=>x&&x.householdUse).forEach(x=>{
+    businessUsesOnce().filter(x=>x&&x.householdUse).forEach(x=>{
       const d=state.months?.[x.month];if(!d)return;
       const row=findHouseholdCategory(d,x.householdCategory);
       if(row)row.actual=num(row.actual)+num(x.amount);
@@ -311,7 +323,7 @@ function normalizeDailyMetadata(){
   }
 }
 function businessFixedPaid(m){const d=state.months?.[m];return (d?.fixed||[]).filter(x=>x.paid==="Yes"&&x.paidFromBusiness===true).reduce((a,x)=>a+num(x.amount),0)}
-function calc(m){normalizeMonth(m);normalizeDailyMetadata();const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedBusiness=businessFixedPaid(m);const fixedDue=d.fixed.filter(x=>x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes"&&x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const businessHouseholdReference=(state.businessUses||[]).filter(x=>x&&x.householdUse&&x.month===m).reduce((a,x)=>a+num(x.amount),0);const householdPersonalActual=Math.max(0,householdActual-businessHouseholdReference);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const receivableGiven=ensureReceivableExpenses(m).reduce((a,x)=>a+num(x.amount),0); const receivablePending=receivableTotal(m); const availableFund=income-fixed-cards-householdPersonalActual-receivableGiven;const monthlyPosition=income-fixedDue-cardsDue-householdBudget-receivableGiven;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedBusiness,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,householdPersonalActual,businessHouseholdReference,receivableGiven,receivablePending,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdPersonalActual+receivableGiven}}
+function calc(m){normalizeMonth(m);normalizeDailyMetadata();const d=state.months[m];const income=num(d.income.your)+num(d.income.husband);const fixedBusiness=businessFixedPaid(m);const fixedDue=d.fixed.filter(x=>x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixed=d.fixed.filter(x=>x.paid==="Yes"&&x.paidFromBusiness!==true).reduce((a,x)=>a+num(x.amount),0);const fixedPending=Math.max(0,fixedDue-fixed);const cardsDue=d.cards.reduce((a,x)=>a+num(x.amount),0);const cards=d.cards.reduce((a,x)=>a+(x.status==="Yes"?num(x.amount):x.status==="Partial"?num(x.paidAmount):0),0);const cardsPending=Math.max(0,cardsDue-cards);const householdBudget=d.householdExpenses.reduce((a,x)=>a+num(x.planned),0);const householdActual=d.householdExpenses.reduce((a,x)=>a+num(x.actual),0);const businessHouseholdReference=businessUsesOnce().filter(x=>x&&x.householdUse&&x.month===m).reduce((a,x)=>a+num(x.amount),0);const householdPersonalActual=Math.max(0,householdActual-businessHouseholdReference);const plannedSavings=d.plannedSavings.reduce((a,x)=>a+num(x.planned),0);const actualSavings=d.plannedSavings.reduce((a,x)=>a+num(x.actual),0);const receivableGiven=ensureReceivableExpenses(m).reduce((a,x)=>a+num(x.amount),0); const receivablePending=receivableTotal(m); const availableFund=income-fixed-cards-householdPersonalActual-receivableGiven;const monthlyPosition=income-fixedDue-cardsDue-householdBudget-receivableGiven;const requiredFunds=monthlyPosition<0?Math.abs(monthlyPosition):0;const remainingPlannedSavings=Math.max(0,plannedSavings-actualSavings);const fundsAfterActualSavings=availableFund-actualSavings;const savingsCapacity=Math.max(0,monthlyPosition);const savingsPossible=Math.min(savingsCapacity,remainingPlannedSavings);const savingsShortfall=Math.max(0,remainingPlannedSavings-savingsCapacity);const savingsCanBeAccommodated=savingsShortfall===0;const availableAfterPlannedSavings=Math.max(0,savingsCapacity-savingsPossible);return {income,fixed,fixedBusiness,fixedDue,fixedPending,cards,cardsDue,cardsPending,householdBudget,householdActual,householdPersonalActual,businessHouseholdReference,receivableGiven,receivablePending,plannedSavings,actualSavings,remainingPlannedSavings,savingsPossible,fundsAfterActualSavings,availableForSavings:monthlyPosition,monthlyPosition,availableFund,savingsShortfall,savingsCanBeAccommodated,availableAfterPlannedSavings,requiredFunds,monthly:householdActual,planned:householdBudget,balance:monthlyPosition,totalExpenses:fixed+cards+householdPersonalActual+receivableGiven}}
 function saveLocal(){localStorage.setItem(LS,JSON.stringify(state));setSaveState()}
 function loadLocal(){try{const x=JSON.parse(localStorage.getItem(LS));if(x&&x.months&&x.months["October 2026"])state=x}catch(e){}}
 function setSaveState(){const el=document.getElementById("saveState");if(el)el.textContent=cloud?"Synced to cloud":"Saved on this device";const b=document.getElementById("syncBtn");if(b)b.textContent=(cloud||session)?"Logged in":"Login"}
@@ -365,7 +377,7 @@ function renderDashboard(){
     ["Total income",money(c.income),""],
     ["Fixed paid",money(c.fixed),`Due ${money(c.fixedDue)} · Pending ${money(c.fixedPending)}`],
     ["Cards paid",money(c.cards),`Due ${money(c.cardsDue)} · Pending ${money(c.cardsPending)}`],
-    ["Monthly household expense",money(c.householdPersonalActual),`Personal-funded · Business-funded ${money(c.businessHouseholdReference)} shown for reference`],
+    ["Personal-funded household expense",money(c.householdPersonalActual),`Business-funded ${money(c.businessHouseholdReference)} shown separately; not deducted from income`],
     ["Lending expenses",money(c.receivableGiven),`Lent ${money(c.receivableGiven)} · Pending ${money(c.receivablePending)}`],
     ["Available funds",money(c.availableFund),"After personal-funded household expenses only; business-funded entries are excluded"]
   ].map(x=>`<div class="kpi"><div class="label">${x[0]}</div><div class="value">${x[1]}</div>${x[2]?`<div class="kpi-note">${x[2]}</div>`:""}</div>`).join("");
@@ -473,7 +485,7 @@ function setReceivableReceived(i,v){const x=ensureReceivableExpenses(currentMont
 function addReceivableRow(){ensureReceivableExpenses(currentMonth).push({lender:"",amount:0,received:0,remarks:""});saveLocal();render();cloudSave()}
 function deleteReceivableRow(i){const rows=ensureReceivableExpenses(currentMonth);const item=rows[i];if(!item)return;if(!confirm(`Delete this receivable record${item.lender?` for ${item.lender}`:""} of ${money(item.amount)}?`))return;rows.splice(i,1);saveLocal();render();cloudSave()}
 
-function tableHousehold(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table household-table"><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add household expense" onclick="addHouseholdRow()">+</button></th></tr></thead><tbody>${d.householdExpenses.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setHouseholdName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setHouseholdBudget(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setHouseholdActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete household expense" onclick="deleteHouseholdRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.householdBudget)}</th><th class="money">${money(c.householdActual)}</th><th class="money">${money(c.householdBudget-c.householdActual)}</th><th></th></tr></tfoot></table></div>`}
+function tableHousehold(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table household-table"><thead><tr><th>Category</th><th>Budget</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add household expense" onclick="addHouseholdRow()">+</button></th></tr></thead><tbody>${d.householdExpenses.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setHouseholdName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setHouseholdBudget(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setHouseholdActual(${i},this.value)"><small class="household-funding-breakdown">Personal ${money(Math.max(0,num(x.actual)-businessUsesOnce().filter(b=>b&&b.householdUse&&b.month===currentMonth&&b.householdCategory===x.name).reduce((a,b)=>a+num(b.amount),0)))} · Business ${businessUsesOnce().filter(b=>b&&b.householdUse&&b.month===currentMonth&&b.householdCategory===x.name).reduce((a,b)=>a+num(b.amount),0)?money(businessUsesOnce().filter(b=>b&&b.householdUse&&b.month===currentMonth&&b.householdCategory===x.name).reduce((a,b)=>a+num(b.amount),0)):"₹0"}</small></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete household expense" onclick="deleteHouseholdRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.householdBudget)}</th><th class="money">${money(c.householdActual)}</th><th class="money">${money(c.householdBudget-c.householdActual)}</th><th></th></tr></tfoot></table></div>`}
 function tableSavings(d,c){return `<div class="table-wrap"><table class="finance-table monthly-table savings-table"><thead><tr><th>Saving goal</th><th>Planned</th><th>Actual</th><th>Difference</th><th><button class="add-icon" title="Add planned saving" onclick="addSavingsRow()">+</button></th></tr></thead><tbody>${d.plannedSavings.map((x,i)=>`<tr><td><input class="cell-input name-input" value="${esc(x.name)}" onchange="setSavingsName(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.planned)}" onchange="setSavingsPlanned(${i},this.value)"></td><td><input class="cell-input amount-input" type="number" value="${num(x.actual)}" onchange="setSavingsActual(${i},this.value)"></td><td class="money">${money(num(x.planned)-num(x.actual))}</td><td><button class="delete-icon" title="Delete planned saving" onclick="deleteSavingsRow(${i})">×</button></td></tr>`).join("")}</tbody><tfoot><tr><th>TOTAL</th><th class="money">${money(c.plannedSavings)}</th><th class="money">${money(c.actualSavings)}</th><th class="money">${money(c.plannedSavings-c.actualSavings)}</th><th></th></tr></tfoot></table></div>`}
 
 function syncMummyLoanParent(month){return}
@@ -520,8 +532,8 @@ function renderBusiness(){
   state.business=state.business||{};state.businessUses=state.businessUses||[];
   const month=businessSelectedMonth||currentMonth;ensureMonth(month);
   const allEarnings=Object.values(state.business).reduce((a,x)=>a+num(x?.income),0);
-  const allUsed=state.businessUses.reduce((a,x)=>a+num(x.amount),0)+Object.keys(state.months||{}).reduce((a,m)=>a+businessFixedPaid(m),0);
-  const monthUses=state.businessUses.filter(x=>x.month===month&&(x.amount||x.howUsed));
+  const allUsed=businessUsesOnce().reduce((a,x)=>a+num(x.amount),0)+Object.keys(state.months||{}).reduce((a,m)=>a+businessFixedPaid(m),0);
+  const monthUses=businessUsesOnce().filter(x=>x.month===month&&(x.amount||x.howUsed));
   const monthIncome=num(state.business[month]?.income),monthUsed=monthUses.reduce((a,x)=>a+num(x.amount),0)+businessFixedPaid(month);
   const allLeft=allEarnings-allUsed;
   const maxKey=monthLabelToKey(currentMonth)||todayISO().slice(0,7);
@@ -531,7 +543,7 @@ function renderBusiness(){
     return `<div class="business-drill">${years.map(y=>{
       const lastMonth=Number(y)<Number(maxKey.slice(0,4))?12:Number(y)===Number(maxKey.slice(0,4))?Number(maxKey.slice(5,7)):0;
       const ym=Array.from({length:lastMonth},(_,i)=>monthKeyToLabel(`${y}-${String(i+1).padStart(2,"0")}`));
-      const val=m=>kind==='earnings'?num(state.business[m]?.income):kind==='used'?state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0)+businessFixedPaid(m):num(state.business[m]?.income)-state.businessUses.filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0)-businessFixedPaid(m);
+      const val=m=>kind==='earnings'?num(state.business[m]?.income):kind==='used'?businessUsesOnce().filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0)+businessFixedPaid(m):num(state.business[m]?.income)-businessUsesOnce().filter(x=>x.month===m).reduce((a,x)=>a+num(x.amount),0)-businessFixedPaid(m);
       const total=ym.reduce((a,m)=>a+val(m),0);
       return `<div class="business-drill-year"><button type="button" onclick="toggleBusinessYear('${kind}','${y}')"><b>${y}</b><strong>${money(total)}</strong><span>${businessYearOpen[kind+'-'+y]?'−':'+'}</span></button>${businessYearOpen[kind+'-'+y]?ym.map(m=>`<div class="business-drill-month"><span>${esc(m)}</span><b>${money(val(m))}</b>${kind==='earnings'?`<button type="button" class="edit-icon business-month-edit" title="Edit ${esc(m)} earnings" onclick="editBusinessMonthEarnings('${esc(m)}')">✎</button>`:''}</div>`).join('')||'<div class="empty">No entries</div>':''}</div>`;
     }).join('')||'<div class="empty">No recorded entries yet.</div>'}</div>`;
@@ -609,7 +621,11 @@ function applyBusinessUseEffects(x){
     if(row)row.actual=num(row.actual)+num(x.amount);
     else d.householdExpenses.push({name:x.householdCategory||"Other",planned:0,actual:num(x.amount)});
   }
-  ensureDailyExpenses(x.month).push({id:`${x.id}-daily`,date:x.date||todayISO(),amount:num(x.amount),category:x.householdCategory,purpose:`${x.howUsed||"Business use"}${x.remarks?` · ${x.remarks}`:""} · Added from business`,paymentMode:"Not set",paidBy:"Not set",source:"Business",businessUseId:x.id});
+  const dailyId=x.linkedDailyExpenseId||`${x.id}-daily`;
+  const dailyList=ensureDailyExpenses(x.month);
+  const existingDaily=dailyList.find(e=>String(e.id)===String(dailyId));
+  const dailyRecord={id:dailyId,date:x.date||todayISO(),amount:num(x.amount),category:x.householdCategory||"Other",purpose:`${x.howUsed||"Business use"}${x.remarks?` · ${x.remarks}`:""}${x.linkedDailyExpenseId?"":" · Added from business"}`,paymentMode:existingDaily?.paymentMode||"Not set",paidBy:existingDaily?.paidBy||"Not set",source:"Business",businessUseId:x.id};
+  if(existingDaily)Object.assign(existingDaily,dailyRecord);else dailyList.push(dailyRecord);
 }
 function saveBusinessUse(editId=""){
   const monthKey=document.getElementById("buMonth")?.value||monthLabelToKey(currentMonth);const month=monthKeyToLabel(monthKey);ensureMonth(month);
