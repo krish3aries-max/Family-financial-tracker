@@ -365,15 +365,16 @@ function renderDashboard(){
     ["Total income",money(c.income),""],
     ["Fixed paid",money(c.fixed),`Due ${money(c.fixedDue)} · Pending ${money(c.fixedPending)}`],
     ["Cards paid",money(c.cards),`Due ${money(c.cardsDue)} · Pending ${money(c.cardsPending)}`],
-    ["Monthly household expense",money(c.householdActual),`Remaining budget ${money(remainingBudget)}`],
+    ["Monthly household expense",money(c.householdPersonalActual),`Personal-funded · Business-funded ${money(c.businessHouseholdReference)} shown for reference`],
     ["Lending expenses",money(c.receivableGiven),`Lent ${money(c.receivableGiven)} · Pending ${money(c.receivablePending)}`],
-    ["Available funds",money(c.availableFund),"After fixed paid + cards paid + actual household expense + lending expenses"]
+    ["Available funds",money(c.availableFund),"After personal-funded household expenses only; business-funded entries are excluded"]
   ].map(x=>`<div class="kpi"><div class="label">${x[0]}</div><div class="value">${x[1]}</div>${x[2]?`<div class="kpi-note">${x[2]}</div>`:""}</div>`).join("");
   document.getElementById("position").innerHTML=`<div class="position-summary">
     <div class="position-heading"><span>Cash-flow overview</span><b>${money(c.income)} income</b></div>
     <div class="rowline"><span>Fixed paid <small>(total due ${money(c.fixedDue)})</small></span><div class="bar"><i style="width:${Math.min(100,c.fixedDue?c.fixed/c.fixedDue*100:0)}%"></i></div><b>${money(c.fixed)} <small>pending ${money(c.fixedPending)}</small></b></div>
     <div class="rowline"><span>Credit cards <small>(total due ${money(c.cardsDue)})</small></span><div class="bar"><i style="width:${Math.min(100,c.cardsDue?c.cards/c.cardsDue*100:0)}%"></i></div><b>${money(c.cards)} <small>pending ${money(c.cardsPending)}</small></b></div>
-    <div class="rowline"><span>Monthly household <small>(budget ${money(c.householdBudget)})</small></span><div class="bar"><i style="width:${Math.min(100,c.householdBudget?c.householdActual/c.householdBudget*100:0)}%"></i></div><b>${money(c.householdActual)} <small>actual spent</small></b></div>
+    <div class="rowline"><span>Monthly household <small>(personal-funded · budget ${money(c.householdBudget)})</small></span><div class="bar"><i style="width:${Math.min(100,c.householdBudget?c.householdPersonalActual/c.householdBudget*100:0)}%"></i></div><b>${money(c.householdPersonalActual)} <small>personal actual</small></b></div>
+    <div class="cashflow-note">Business-funded household entries: ${money(c.businessHouseholdReference)} · included in Monthly category actuals for reference, excluded from personal cash-flow</div>
     <div class="rowline"><span>Lending expenses</span><div class="bar"><i style="width:${Math.min(100,c.income?c.receivableGiven/c.income*100:0)}%"></i></div><b>${money(c.receivableGiven)} <small>lent · pending ${money(c.receivablePending)}</small></b></div>
     <div class="available-fund"><span>Available funds</span><strong>${money(c.monthlyPosition)}</strong></div>
     <div class="savings-note">Planned savings: ${money(c.plannedSavings)} · Possible this month: ${money(c.savingsPossible)}</div>

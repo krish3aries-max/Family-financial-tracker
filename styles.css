@@ -643,3 +643,6 @@ main{touch-action:pan-y}
   -webkit-text-size-adjust: 100%;
 }
 #quickPurpose { min-width: 0; width: 100%; box-sizing: border-box; }
+
+/* Business-funded household reference note in dashboard cash-flow */
+.cashflow-note{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--line,#dfe5df);border-radius:12px;background:var(--soft,#f5f7f4);color:var(--muted,#748078);font-size:.88rem;line-height:1.45}
