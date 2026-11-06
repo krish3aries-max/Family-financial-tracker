@@ -646,3 +646,27 @@ main{touch-action:pan-y}
 
 /* Business-funded household reference note in dashboard cash-flow */
 .cashflow-note{margin:10px 0 14px;padding:10px 12px;border:1px solid var(--line,#dfe5df);border-radius:12px;background:var(--soft,#f5f7f4);color:var(--muted,#748078);font-size:.88rem;line-height:1.45}
+
+/* Household funding split */
+.household-funding-breakdown{display:block;font-size:.72em;line-height:1.25;color:var(--muted,#7b857d);margin-top:3px;white-space:nowrap}
+
+/* Family Finance: compact multi-select and category drill-down */
+.multi-filter{border:1px solid var(--line,#dfe5df);border-radius:14px;padding:10px 12px;min-width:0}
+.multi-filter legend{font-weight:700;color:var(--muted);padding:0 5px}
+.multi-filter>div{display:flex;flex-wrap:wrap;gap:9px 14px}
+.multi-filter label{display:flex;align-items:center;gap:7px;font-size:.92rem}
+.multi-filter input{width:18px;height:18px;accent-color:var(--ink,#202923)}
+.household-category-name{display:flex;align-items:center;gap:6px;min-width:170px}
+.category-expand{flex:0 0 30px;width:30px;height:30px;border:1px solid var(--line,#dfe5df);border-radius:9px;background:#f7f9f7;font-size:18px}
+.household-detail-row>td{background:#f7f9f7;padding:12px!important}
+.household-detail-split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.household-detail-split section{min-width:0;border:1px solid var(--line,#dfe5df);border-radius:12px;padding:10px;background:white}
+.household-entry{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #edf0ed;font-size:.84rem}
+.household-entry span{overflow-wrap:anywhere}
+.household-detail-tools{display:flex;gap:8px;margin-top:10px}
+.household-detail-tools input{flex:1;min-width:0}
+.household-funding-breakdown{display:block;white-space:normal}
+@media(max-width:600px){.household-detail-split{grid-template-columns:1fr}.household-detail-tools{flex-wrap:wrap}}
+/* Persistent quick action, accessible on every page while scrolling */
+.top-add-expense{position:fixed!important;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));top:auto!important;transform:translateX(-50%);z-index:1000;min-width:190px;box-shadow:0 8px 28px rgba(24,35,29,.22);border-radius:999px!important}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
