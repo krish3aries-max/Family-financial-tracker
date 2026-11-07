@@ -670,3 +670,20 @@ main{touch-action:pan-y}
 /* Persistent quick action, accessible on every page while scrolling */
 .top-add-expense{position:fixed!important;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));top:auto!important;transform:translateX(-50%);z-index:1000;min-width:190px;box-shadow:0 8px 28px rgba(24,35,29,.22);border-radius:999px!important}
 body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+
+/* iPhone filter usability: compact, tidy multi-select chips and stable keyboard */
+.daily-expense-filters{align-items:start;grid-template-columns:repeat(2,minmax(0,1fr));}
+.daily-expense-filters .multi-filter{grid-column:1/-1;display:block;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:13px;background:#fff;min-width:0}
+.daily-expense-filters .multi-filter legend{font-size:12px;font-weight:800;line-height:1.2;padding:0 5px;color:var(--muted)}
+.daily-expense-filters .multi-filter>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:3px}
+.daily-expense-filters .multi-filter label{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;min-height:36px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;background:#f8faf8;color:var(--ink);font-size:12px;font-weight:650;line-height:1.2;min-width:0}
+.daily-expense-filters .multi-filter label input{flex:0 0 17px;width:17px;height:17px;min-height:17px;margin:0;accent-color:var(--ink)}
+.daily-expense-filters input[type=search],.daily-expense-filters input[type=text],.daily-expense-filters input[type=date],.daily-expense-filters input[type=number],.daily-expense-filters select{font-size:16px!important;min-height:42px}
+.household-funding-breakdown{display:flex!important;flex-direction:column;gap:1px;white-space:nowrap!important;font-size:11px!important;line-height:1.18!important;margin-top:3px}
+.household-funding-breakdown span{display:block;white-space:nowrap}
+.daily-expense-row[hidden]{display:none!important}
+@media(max-width:600px){
+ .daily-expense-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:9px}
+ .daily-expense-filters .multi-filter>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .daily-expense-filters .multi-filter label{font-size:11px;padding:6px 7px;min-height:34px}
+}
