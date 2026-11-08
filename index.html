@@ -25,7 +25,7 @@
     <section id="dashboard" class="view active">
       <div class="hero-row">
         <div><span class="muted">Selected month</span><select id="dashMonth"></select></div>
-        <div id="saveState" class="save-state">Saved on this device</div>
+        <div class="offline-tools"><div id="saveState" class="save-state">Saved on this device</div><button id="backupBtn" class="small backup-btn" type="button">Download backup</button></div><div id="offlineBackupNotice" class="offline-backup-notice" hidden>Unsynced changes are over 24 hours old. Download a backup and reconnect to sync.</div>
       </div>
       <div id="quickExpense"></div><div class="cards" id="kpis"></div>
       <div class="grid-2">

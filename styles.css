@@ -687,3 +687,12 @@ body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
  .daily-expense-filters .multi-filter>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  .daily-expense-filters .multi-filter label{font-size:11px;padding:6px 7px;min-height:34px}
 }
+
+
+/* Offline-first status and local backup controls */
+.offline-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.offline-tools .save-state{font-size:12px;line-height:1.3}
+.backup-btn{white-space:nowrap;min-height:36px;padding:7px 11px;font-size:12px}
+.offline-backup-notice{margin:8px 0 12px;padding:10px 12px;border:1px solid #d9b77a;border-radius:12px;background:#fff8e9;color:#70531f;font-size:13px;line-height:1.4}
+.offline-backup-notice[hidden]{display:none}
+@media(max-width:560px){.offline-tools{gap:6px}.offline-tools .save-state{font-size:11px}.backup-btn{font-size:11px;padding:6px 9px}}

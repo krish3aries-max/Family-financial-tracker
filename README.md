@@ -28,3 +28,17 @@ This is a first deployable version. It deliberately keeps the data model simple 
 
 ## Supabase browser client
 The app loads the Supabase JS v2 UMD client from jsDelivr before app.js.
+
+
+## Offline-first storage and sync
+
+- Finance state is saved immediately to browser local storage and mirrored to IndexedDB (`FamilyFinanceOfflineDB`).
+- A pending-sync flag and local-save timestamp are kept on the device. Pending changes remain marked until Supabase confirms an upload.
+- When the browser comes online, returns to the app, or the app is reopened, pending data is retried automatically (when signed in).
+- The app shell is cached by the service worker so it can reopen offline after it has first been loaded online.
+- Use **Download backup** on the Dashboard to export a JSON backup of the current finance state. Keep this file somewhere safe.
+- If pending changes are older than 24 hours, the app warns on the next launch.
+
+### Important limitations
+
+Browser storage is not an absolute guarantee: clearing Safari website data, uninstalling/removing the installed web app, or storage eviction can remove local data. Export a backup before clearing browser data. Automatic background sync while the app is fully closed is not guaranteed on iOS; sync retries when the app is opened or becomes active/online. The current Supabase profile stores one whole finance-state document, so simultaneous edits to the same data from two devices while both are offline can still require manual reconciliation.
