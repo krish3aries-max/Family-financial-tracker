@@ -144,6 +144,26 @@ function saveQuickExpense(){
   ensureMonth(expenseMonth);
   const d=state.months[expenseMonth];
   const purpose=(document.getElementById("quickPurpose")?.value||"").trim();
+  // Check all months so entries made by either family member are compared.
+  // Same date + same amount is a possible duplicate, not an automatic block.
+  const possibleDuplicates=Object.entries(state.months||{}).flatMap(([month,monthData])=>
+    (Array.isArray(monthData?.dailyExpenses)?monthData.dailyExpenses:[])
+      .filter(x=>String(x.date||"")===String(date) && Math.round(num(x.amount)*100)===Math.round(amount*100))
+      .map(x=>({...x,month}))
+  );
+  if(possibleDuplicates.length){
+    const match=possibleDuplicates[0];
+    const details=[match.purpose||match.category||"Expense",match.paidBy&&match.paidBy!=="Not set"?`entered by ${match.paidBy}`:"",`₹${amount.toLocaleString("en-IN")}`,date].filter(Boolean).join(" · ");
+    const same=confirm(`Possible duplicate found in the shared family tracker:
+
+${details}
+
+Is this the SAME transaction?
+
+OK = Same transaction (do not add again)
+Cancel = Different transaction (add it separately)`);
+    if(same){closeModal();return}
+  }
   const dailyId=`${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
   const fromBusiness=document.getElementById("quickBusinessUse")?.value==="Yes";
   // All daily household entries appear under their household category for reference.
