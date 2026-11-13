@@ -696,3 +696,37 @@ body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
 .offline-backup-notice{margin:8px 0 12px;padding:10px 12px;border:1px solid #d9b77a;border-radius:12px;background:#fff8e9;color:#70531f;font-size:13px;line-height:1.4}
 .offline-backup-notice[hidden]{display:none}
 @media(max-width:560px){.offline-tools{gap:6px}.offline-tools .save-state{font-size:11px}.backup-btn{font-size:11px;padding:6px 9px}}
+
+/* iOS Safari: prevent focus zoom in every editable control across all screens. */
+@supports (-webkit-touch-callout: none) {
+  body input, body select, body textarea { font-size:16px !important; }
+}
+/* Keep personal and business actuals side-by-side without clipping into separate lines. */
+.household-funding-breakdown{display:flex!important;flex-direction:row!important;align-items:center;gap:7px;white-space:nowrap!important;overflow:hidden;font-size:10px!important;line-height:1.2!important;}
+.household-funding-breakdown span{display:inline-block!important;flex:0 0 auto;white-space:nowrap!important;}
+.household-table td:nth-child(3){overflow:visible!important;}
+.household-entry{align-items:center;}
+.household-entry .edit-icon{flex:0 0 28px;width:28px;height:28px;}
+.daily-expense-row[hidden]{display:none!important;}
+.income-entry-toolbar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 10px;}
+.income-entry-toolbar .add-icon{width:36px;height:36px;font-size:22px;}
+.income-log-list{display:flex;flex-direction:column;gap:8px;}
+.income-log-row{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid var(--line);}
+.income-log-row>div{display:flex;flex-direction:column;min-width:0;gap:3px;}
+.income-log-row small{color:var(--muted);overflow-wrap:anywhere;}
+.income-log-total{display:flex;justify-content:flex-end;padding-top:10px;font-weight:800;}
+.lending-note{margin:8px 2px 0;}
+@media(max-width:600px){
+  .household-funding-breakdown{font-size:9px!important;gap:4px;}
+  .household-table td:nth-child(3){min-width:0;}
+}
+/* Household table mobile widths: reserve enough room for two clean funding lines. */
+@media(max-width:760px){
+  .household-table th:nth-child(1){width:31%!important}
+  .household-table th:nth-child(2){width:15%!important}
+  .household-table th:nth-child(3){width:26%!important}
+  .household-table th:nth-child(4){width:20%!important}
+  .household-table th:nth-child(5){width:8%!important}
+  .household-funding-breakdown{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:1px!important;white-space:nowrap!important;font-size:9px!important;line-height:1.15!important;overflow:visible!important}
+  .household-funding-breakdown span{display:block!important;white-space:nowrap!important}
+}

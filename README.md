@@ -42,3 +42,13 @@ The app loads the Supabase JS v2 UMD client from jsDelivr before app.js.
 ### Important limitations
 
 Browser storage is not an absolute guarantee: clearing Safari website data, uninstalling/removing the installed web app, or storage eviction can remove local data. Export a backup before clearing browser data. Automatic background sync while the app is fully closed is not guaranteed on iOS; sync retries when the app is opened or becomes active/online. The current Supabase profile stores one whole finance-state document, so simultaneous edits to the same data from two devices while both are offline can still require manual reconciliation.
+
+## November 13, 2026 usability updates
+- Daily expense date filters retain an empty value until a date is explicitly selected.
+- Clearing the purpose search restores all daily rows, including on iOS Safari.
+- Income supports additional Wife/Husband entries with remarks retained in a separate Logs view; totals update the corresponding income field.
+- Monthly household category details now include an edit action for each daily transaction.
+- Personal/business actual breakdown is arranged in two compact lines in the Actual column.
+- Planned savings goals can be renamed and deleted without deleted default goals being recreated.
+- Monthly Lending Expenses captures only the person and amount; received/pending updates remain in the Receivables page.
+- iOS Safari input zoom prevention is applied consistently to editable controls throughout the app.
