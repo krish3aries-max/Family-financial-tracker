@@ -730,3 +730,41 @@ body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
   .household-funding-breakdown{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:1px!important;white-space:nowrap!important;font-size:9px!important;line-height:1.15!important;overflow:visible!important}
   .household-funding-breakdown span{display:block!important;white-space:nowrap!important}
 }
+
+/* Final iPhone table/layout correction (Nov 13) */
+@media (max-width: 760px) {
+  /* Keep controls readable when editing, but don't inflate every table cell. */
+  body input:not(:focus), body select:not(:focus), body textarea:not(:focus) { font-size: 12px !important; }
+  body input:focus, body select:focus, body textarea:focus { font-size: 16px !important; }
+  .finance-table { width:100%; table-layout:fixed; }
+  .finance-table th { font-size:9px !important; padding:6px 3px !important; letter-spacing:.04em; }
+  .finance-table td { font-size:12px !important; padding:6px 3px !important; }
+  .finance-table .cell-input { font-size:12px !important; min-width:0; width:100%; padding:4px 2px !important; }
+  .finance-table select { font-size:12px !important; min-width:0; width:100%; padding:5px 2px !important; }
+  .cards-table th:nth-child(1) { width:31% !important; }
+  .cards-table th:nth-child(2) { width:22% !important; }
+  .cards-table th:nth-child(3) { width:20% !important; }
+  .cards-table th:nth-child(4) { width:19% !important; }
+  .cards-table th:nth-child(5) { width:8% !important; }
+  .cards-table td { white-space:nowrap; }
+  .cards-table .pending-cell { font-weight:750; font-variant-numeric:tabular-nums; }
+  .household-table th:nth-child(1) { width:30% !important; }
+  .household-table th:nth-child(2) { width:17% !important; }
+  .household-table th:nth-child(3) { width:27% !important; }
+  .household-table th:nth-child(4) { width:18% !important; }
+  .household-table th:nth-child(5) { width:8% !important; }
+  .household-table td:nth-child(1), .household-table td:nth-child(2), .household-table td:nth-child(3), .household-table td:nth-child(4) { min-width:0 !important; }
+  .household-category-name { min-width:0 !important; gap:4px !important; }
+  .household-category-name .name-input { min-width:0 !important; overflow:hidden; text-overflow:ellipsis; }
+  .household-funding-breakdown { display:flex !important; flex-direction:column !important; align-items:flex-start !important; gap:1px !important; white-space:nowrap !important; overflow:hidden !important; font-size:9px !important; line-height:1.15 !important; }
+  .household-funding-breakdown span { display:block !important; white-space:nowrap !important; }
+  .household-entry { display:grid !important; grid-template-columns:minmax(0,1fr) auto 32px !important; align-items:center !important; gap:7px !important; width:100% !important; min-width:0 !important; box-sizing:border-box !important; }
+  .household-entry-description { min-width:0 !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; overflow-wrap:normal !important; }
+  .household-entry-amount { white-space:nowrap !important; font-size:12px !important; font-variant-numeric:tabular-nums; }
+  .household-entry .edit-icon { flex:0 0 30px !important; width:30px !important; height:30px !important; margin:0 !important; }
+  .household-detail-split { grid-template-columns:minmax(0,1fr) !important; }
+  .household-detail-split section { min-width:0 !important; overflow:hidden !important; }
+}
+/* Blank date filters stay blank until the user explicitly picks a date. */
+.daily-expense-filters input[type="date"] { color-scheme:light; }
+.daily-expense-filters input[type="date"]:invalid { color:var(--muted); }
